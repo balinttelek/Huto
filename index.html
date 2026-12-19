@@ -119,8 +119,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),li
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=9"></script>
-<script src="store.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="store.js?v=10"></script>
 <script>
 {
 /* ================= data & helpers ================= */
@@ -434,10 +434,10 @@ function initScene(){
  const strip=(cols)=>cv(120,320,(g,w,h)=>{g.fillStyle='#fbfbf6';g.fillRect(0,0,w,h);cols.forEach((c,i)=>{const gr=g.createLinearGradient(0,10+i*80,w,80+i*80);gr.addColorStop(0,c[0]);gr.addColorStop(1,c[1]);g.fillStyle=gr;g.fillRect(8,8+i*82,w-16,74)})});
  front(strip([['#d24b2e','#2f3b5c'],['#4a5d7a','#c9573f'],['#2c2f3a','#d9a07a']]),.05,.135,-W+.2,.34,.01);
  front(strip([['#3a4256','#b8c4d6'],['#c13b3b','#2a3550'],['#27324a','#e0b48e']]),.05,.135,-W+.265,.34,-.01);
- const noteC=document.createElement('canvas');noteC.width=512;noteC.height=512;const noteT=tex(noteC);
- const note=new T.Mesh(new T.PlaneGeometry(.25,.25),new T.MeshStandardMaterial({map:noteT,roughness:.9}));note.position.set(-.21,.2,.027);note.rotation.z=.05;note.userData.hit='door';DG.add(note);
+ const noteC=document.createElement('canvas');noteC.width=1024;noteC.height=1024;const noteT=tex(noteC);
+ const note=new T.Mesh(new T.PlaneGeometry(.25,.25),new T.MeshStandardMaterial({map:noteT,roughness:.9}));note.position.set(-.21,.2,.027);note.rotation.z=.05;note.userData.hit='note';DG.add(note);
  const pin=new T.Mesh(new T.SphereGeometry(.009,20,12),new T.MeshPhysicalMaterial({color:0xe03a2b,roughness:.25,clearcoat:1}));pin.position.set(-.21,.318,.033);DG.add(pin);
- function drawNote(){const g=noteC.getContext('2d'),w=512;g.fillStyle='#ffe66d';g.fillRect(0,0,w,w);g.fillStyle='rgba(0,0,0,.04)';g.fillRect(0,w-30,w,30);g.fillStyle='#3a2f00';
+ function drawNote(){const g=noteC.getContext('2d'),w=512;g.setTransform(2,0,0,2,0,0);g.fillStyle='#ffe66d';g.fillRect(0,0,w,w);g.fillStyle='rgba(0,0,0,.04)';g.fillRect(0,w-30,w,30);g.fillStyle='#3a2f00';
   const s=soonList(),n=items.length;g.font='700 46px -apple-system,system-ui,sans-serif';
   const t=!loaded?'Betöltés…':s.length?'Lejár hamarosan':n?'Minden friss':'Üres a hűtő';g.fillText(t,34,96);
   g.font='500 34px -apple-system,system-ui,sans-serif';
@@ -573,7 +573,7 @@ function initScene(){
   for(const z in zoneAnchor){const [x,y,zz,par]=zoneAnchor[z];
    const o=new T.Object3D();o.position.set(x,y,zz);par.add(o);
    const el=document.createElement('button');el.className='lb add off';el.dataset.add=z;el.setAttribute('aria-label','Új: '+Z[z]);el.textContent='+';LB.appendChild(el);labelEls.push({el,obj:o,off:0,zone:z,anchor:true})}
-  for(const [txt,go,par,pos,views] of [['Ajtó ›','door',DG,[-W/2,-.05,-.12],['shelves','drawer']],['Fiók ⌄','drawer',CR,[0,.79,.3],['shelves']],['Betolás','shelves',CR,[0,.79,.3],['drawer']],['‹ Polcok','shelves',F,[.2,1.25,.25],['door']],['Becsukás','closed',DG,[-W,.42,.03],['shelves']]]){
+  for(const [txt,go,par,pos,views] of [['Ajtó ›','door',DG,[-W/2,-.05,-.12],['shelves','drawer']],['Fiók ⌄','drawer',CR,[0,.79,.3],['shelves']],['Betolás','shelves',CR,[0,.79,.3],['drawer']],['‹ Polcok','shelves',F,[.2,1.25,.25],['door']],['Becsukás','closed',DG,[-W,.42,.03],['shelves']],['✕ Vissza','closed',DG,[-.21,.05,.03],['note']]]){
    const o=new T.Object3D();o.position.set(...pos);par.add(o);
    const el=document.createElement('button');el.className='lb hint off';el.dataset.go=go;el.innerHTML='<span class="pulse"></span>'+txt;LB.appendChild(el);labelEls.push({el,obj:o,off:0,views})}
  }
@@ -585,7 +585,7 @@ function initScene(){
   const hit=(l,t,r,b)=>placed.some(p=>l<p.r+4&&r>p.l-4&&t<p.b+3&&b>p.t-3);
   const size=L=>{if(!L.w){const was=L.el.classList.contains('off');L.el.classList.remove('off');L.w=L.el.offsetWidth||90;L.h=L.el.offsetHeight||26;if(was)L.el.classList.add('off')}return [L.w,L.h]};
   for(const L of labelEls){
-   const vis=(L.views?L.views.includes(view):show(L.zone))&&doorAmt>.85;
+   const vis=L.views?L.views.includes(view)&&(view==='note'?camPos.distanceTo(wantPos)<.05:doorAmt>.85):show(L.zone)&&doorAmt>.85;
    if(!vis){L.el.classList.add('off');continue}
    L.obj.getWorldPosition(v3);v3.y+=L.off;v3.project(cam);
    if(v3.z>1){L.el.classList.add('off');continue}
@@ -612,6 +612,7 @@ function initScene(){
  /* --- views & animation --- */
  const VIEWS={
   closed:{t:[0,1.08,.3],dir:[.05,.06,1],W:1.05,H:2.15,door:0,drawer:0,light:0},
+  note:{t:[.09,1.44,.37],dir:[0,0,1],W:.3,H:.3,door:0,drawer:0,light:0},
   shelves:{t:[0,1.27,0],dir:[0,.08,1],W:.72,H:1.5,door:1,drawer:0,light:1},
   door:{t:null,dir:null,W:.7,H:1.45,door:1,drawer:0,light:1},
   drawer:{t:[0,.8,.4],dir:[0,.8,.8],W:.72,H:.6,door:1,drawer:1,light:1}};
@@ -672,10 +673,12 @@ function initScene(){
   kick()};
  stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
  const inside=(o,g)=>{for(;o;o=o.parent)if(o===g)return true;return false};
- function tap(e){const r=R.domElement.getBoundingClientRect();nd.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(nd,cam);
+ function tap(e){if(view==='note')return setView('closed');const r=R.domElement.getBoundingClientRect();nd.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(nd,cam);
   const hits=ray.intersectObjects(scene.children,true);
   for(const h of hits){const u=h.object.userData;
    if(u.id&&doorAmt>.8)return itemSheet(u.id);
+   if(u.hit==='note'&&(view==='closed'||view==='note'))return setView(view==='note'?'closed':'note');
+   if(u.hit==='note')return setView(view==='door'?'shelves':'door');
    if(u.hit==='edge')return setView(view==='closed'?'shelves':'closed');
    if(u.hit==='door')return setView(view==='closed'?'shelves':view==='door'?'shelves':'door');
    if(u.hit==='drawer'&&doorAmt>.8)return setView(view==='drawer'?'shelves':'drawer');

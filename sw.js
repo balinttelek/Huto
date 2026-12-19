@@ -1,5 +1,5 @@
-const CACHE = 'huto-v9';
-const SHELL = ['./', 'index.html', 'config.js?v=9', 'store.js?v=9', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
+const CACHE = 'huto-v10';
+const SHELL = ['./', 'index.html', 'config.js?v=10', 'store.js?v=10', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
   'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js',
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
