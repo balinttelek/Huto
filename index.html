@@ -115,8 +115,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),li
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
-<script src="store.js"></script>
+<script src="config.js?v=4"></script>
+<script src="store.js?v=4"></script>
 <script>
 {
 /* ================= data & helpers ================= */
@@ -481,15 +481,15 @@ function initScene(){
  function buildLabels(){
   LB.innerHTML='';labelEls=[];
   for(const it of items){const m=meshes.get(it.id);if(!m)continue;const n=left(it);
-   const el=document.createElement('button');el.className='lb '+lvl(n);el.dataset.id=it.id;
+   const el=document.createElement('button');el.className='lb off '+lvl(n);el.dataset.id=it.id;
    el.innerHTML=`${av(it.owner)}<span>${esc(it.name.length>18?it.name.slice(0,17)+'…':it.name)}</span>${n!=null?`<span class="d">${short(n)}</span>`:''}`;
    const k=inZone(it.zone).findIndex(x=>x.id===it.id);LB.appendChild(el);labelEls.push({el,obj:m,off:m.userData.h+.018,zone:it.zone,dy:k%2?-26:0})}
   for(const z in zoneAnchor){const [x,y,zz,par]=zoneAnchor[z];
    const o=new T.Object3D();o.position.set(x,y,zz);par.add(o);
-   const el=document.createElement('button');el.className='lb add';el.dataset.add=z;el.setAttribute('aria-label','Új: '+Z[z]);el.textContent='+';LB.appendChild(el);labelEls.push({el,obj:o,off:0,zone:z,anchor:true})}
+   const el=document.createElement('button');el.className='lb add off';el.dataset.add=z;el.setAttribute('aria-label','Új: '+Z[z]);el.textContent='+';LB.appendChild(el);labelEls.push({el,obj:o,off:0,zone:z,anchor:true})}
   for(const [txt,go,par,pos,views] of [['Ajtó ›','door',DG,[-W/2,-.05,-.12],['shelves','drawer']],['Fiók ⌄','drawer',CR,[0,.79,.3],['shelves']],['Betolás','shelves',CR,[0,.79,.3],['drawer']],['‹ Polcok','shelves',F,[.2,1.25,.25],['door']],['Becsukás','closed',DG,[-W,.42,.03],['shelves']]]){
    const o=new T.Object3D();o.position.set(...pos);par.add(o);
-   const el=document.createElement('button');el.className='lb hint';el.dataset.go=go;el.innerHTML='<span class="pulse"></span>'+txt;LB.appendChild(el);labelEls.push({el,obj:o,off:0,views})}
+   const el=document.createElement('button');el.className='lb hint off';el.dataset.go=go;el.innerHTML='<span class="pulse"></span>'+txt;LB.appendChild(el);labelEls.push({el,obj:o,off:0,views})}
  }
  const v3=new T.Vector3();
  function placeLabels(){
