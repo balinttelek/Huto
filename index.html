@@ -115,8 +115,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),li
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=4"></script>
-<script src="store.js?v=4"></script>
+<script src="config.js?v=6"></script>
+<script src="store.js?v=6"></script>
 <script>
 {
 /* ================= data & helpers ================= */
@@ -183,6 +183,7 @@ function addSheet(zone){
  $('fAdd').onsubmit=async e=>{e.preventDefault();const name=$('fName').value.trim();if(!name){$('fName').focus();return}
   const data={name,zone:$('fZone').value,owner,addedBy:me,addedAt:Date.now(),exp:exp==null?null:dayStr(exp)};
   closeSheet();
+  if(db&&!foodKey(name)){db.collection('unknown').add({name,at:Date.now()}).catch(()=>{})}
   if(db){try{await db.collection('items').add(data)}catch(err){toast('Nem sikerült menteni: '+(err&&err.message||'ismeretlen hiba'))}}
   else{items.push({id:'l'+Date.now(),...data});changed()}
  };
@@ -236,6 +237,30 @@ const LIST_ICON=$('listBtn').innerHTML,BACK_ICON='<svg width="12" height="20" vi
 function showList(on){const l=$('list');if(l.dataset.only)return;l.hidden=!on;if(on)renderList();$('labels').hidden=on;$('soon').hidden=on||!soonList().length;$('listBtn').innerHTML=on?BACK_ICON:LIST_ICON;$('listBtn').setAttribute('aria-label',on?'Vissza a hűtőhöz':'Lista nézet')}
 $('listBtn').onclick=()=>showList($('list').hidden);
 
+/* ================= food library (name -> 3D model) ================= */
+const FOODS=[
+ [/energia|monster|red ?bull|hell\b|burn\b/,'energy'],[/sör.*doboz|doboz.*sör|dobozos sör/,'beercan'],[/sör|guinness|beer|\bipa\b|radler|heineken|dreher|borsodi/,'beer'],
+ [/(^|\s)bor(\s|$)|vörösbor|fehérbor|rozé|pezsgő|prosecco|fröccs/,'wine'],[/kóla|cola|fanta|sprite|üdítő|szóda|tonik|limonádé|jeges tea|ice tea/,'soda'],
+ [/víz|(^|\s)viz(\s|$)|ásvány/,'water'],[/kefir|ayran|joghurtital|ivójoghurt/,'kefir'],[/tejszín|tejszin|habtejszín|főzőtejszín/,'cream'],
+ [/kakaó|kakao|csokis tej|csokitej/,'cocoa'],[/juice|(^|\s)lé(\s|$)|gyümölcslé|narancslé|almalé|smoothie|multivitamin/,'juice'],[/zabital|mandulatej|rizsital|növényi tej|kókusztej|szójatej/,'plantmilk'],
+ [/tejföl|tejfol/,'sour'],[/túró rudi|turo rudi|rudi/,'rudi'],[/puding|desszert|tejbegríz|tejberizs|mousse/,'pudding'],[/joghurt|jogurt|skyr|actimel/,'yog'],
+ [/(^|\s)tej(\s|$)|^tej|tejes|laktózmentes/,'milk'],[/(^|\s)vaj(\s|$)|teavaj|^vaj/,'butter'],[/margarin|rama|hummusz|humusz|krémsajt|kremsajt|körözött|philadelphia|cottage/,'marg'],
+ [/túró|turo/,'turo'],[/mozzarella|burrata/,'mozz'],[/trappista|szeletelt sajt|sajtszelet|gouda|edami|cheddar|ementáli/,'slices'],[/sajt|parmezán|parmezan|camembert|brie|feta|grana/,'cheese'],
+ [/tojás|tojas/,'eggs'],[/szalámi|szalami|chorizo|téliszalámi/,'salami'],[/kolbász|kolbasz|hurka/,'sausage'],[/virsli|wiener|hot ?dog|frankfurti/,'wiener'],
+ [/bacon|szalonna|császárhús/,'bacon'],[/sonka|felvágott|felvagott|párizsi|parizsi|pulykamell sonka|prosciutto/,'ham'],
+ [/leves|gulyás|gulyas|halászlé|főzelék|fozelek|pörkölt|porkolt/,'soup'],
+ [/csirke|pulyka|szárny|comb/,'chicken'],[/(^|\s)hús|hus(\s|$)|darált|marha|sertés|karaj|tarja|steak|fasírt/,'meat'],
+ [/(^|\s)hal(\s|$)|lazac|tonhal|garnéla|rák|pisztráng|makréla/,'fish'],
+ [/ketchup|kecsap/,'ketchup'],[/majonéz|majonez|tartár|dresszing|öntet|aioli/,'mayo'],[/mustár|mustar|torma|wasabi/,'mustard'],
+ [/csemege|savanyú|savanyu|kovászos|befőtt|cékla|olajbogyó|olivabogyó|kapribogyó/,'pickles'],[/lekvár|lekvar|dzsem|befőzött/,'jam'],[/nutella|mogyorókrém|csokikrém|mogyoróvaj/,'spread'],
+ [/(^|\s)méz|mez(\s|$)/,'honey'],[/pesto|szósz|szosz|ajvár|salsa|paszta|curry|chili|püré|sűrített/,'sauce'],[/olaj|olívaolaj/,'oil'],
+ [/pizza/,'pizza'],[/torta|süti|sütemény|sutemeny|tiramisu|lepény|pite|rétes|kalács/,'cake'],[/kenyér|kenyer|kifli|zsemle|bagett|tortilla|pita|bucska/,'bread'],
+ [/paradicsom/,'tomato'],[/paprika/,'pepper'],[/uborka/,'cucumber'],[/répa|repa/,'carrot'],[/hagyma|fokhagyma|póréhagyma/,'onion'],[/citrom|lime/,'lemon'],
+ [/(^|\s)alma|almák/,'apple'],[/narancs|mandarin|clementin|grapefruit/,'orange'],[/szőlő|szolo|eper|áfonya|afonya|málna|malna|cseresznye|meggy/,'grapes'],
+ [/saláta|salata|spenót|spenot|rukkola|jégsaláta/,'lettuce'],[/brokkoli|karfiol|kelbimbó/,'broccoli'],[/avokádó|avokado/,'avocado'],
+ [/maradék|maradek|kaja|ebéd|ebed|vacsora|rizs|tészta|teszta|lecsó|lecso|rakott|krumpli|köret|kuszkusz|bolognai/,'leftover']
+];
+const foodKey=name=>{const n=String(name).toLowerCase();for(const [re,k] of FOODS)if(re.test(n))return k;return null};
 /* ================= 3D ================= */
 let S=null; // scene api
 function changed(){renderChrome();S&&S.sync()}
@@ -421,44 +446,96 @@ function initScene(){
  /* --- items --- */
  const itemsG=new T.Group(),crG=new T.Group(),doorG=new T.Group();F.add(itemsG);CR.add(crG);DG.add(doorG);
  const geoC={};const G=(k,f)=>geoC[k]||(geoC[k]=f());
- const kind=n=>{n=n.toLowerCase();
-  if(/tej|kakaó|kakao|joghurt|tejföl|kefir|juice|lé\b|tejszín|zabital/.test(n))return 'carton';
-  if(/sör|monster|energia|red ?bull|cola|kóla|üdítő|udito|can|doboz/.test(n))return 'can';
-  if(/bor|víz|viz|szörp|olaj|ital|bottle|üveg/.test(n))return 'bottle';
-  if(/uborka|befőtt|lekvár|szósz|mustár|majonéz|ketchup|pesto|savanyú|méz|krém|paszta|ajvár|olajbogyó/.test(n))return 'jar';
-  if(/maradék|kaja|leves|főzelék|lecsó|rizs|tészta|pörkölt|gulyás|saláta|ebéd|vacsora|csirke|hús|doboz/.test(n))return 'tub';
-  if(/paradicsom|alma|citrom|narancs|répa|paprika|hagyma|zöldség|gyümölcs|uborka|banán|körte|szőlő|avokádó|lime|tojás/.test(n))return 'fruit';
-  if(/sajt|vaj|sonka|felvágott|szalámi|kolbász|virsli|túró|margarin|bacon/.test(n))return 'block';
-  return ['carton','jar','tub','block'][[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%4]};
- const fruitCol=n=>{n=n.toLowerCase();return /paradicsom|alma|paprika/.test(n)?0xd42a1e:/citrom|banán/.test(n)?0xf2c718:/narancs|répa/.test(n)?0xf07a12:/tojás|hagyma/.test(n)?0xe9dcc4:/avokádó|lime|körte|uborka|szőlő/.test(n)?0x6a9a2c:0xc23b22};
- const mat=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({color:c,roughness:.45,clearcoat:.4,envMapIntensity:.45},o));
+ const lin=c=>new T.Color(c).convertSRGBToLinear();
+ const P=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({roughness:.5,clearcoat:.2,envMapIntensity:.4},o,{color:lin(c)}));
+ const MCache={};const mk=(k,c,o)=>MCache[k]||(MCache[k]=P(c,o));
+ const Cy=(a,b,h,s=24,open=false)=>G(`cy${a}_${b}_${h}_${s}_${open}`,()=>new T.CylinderGeometry(a,b,h,s,1,open));
+ const Bx=(w,h,d)=>G(`bx${w}_${h}_${d}`,()=>new T.BoxGeometry(w,h,d));
+ const Sp=(r,ws=22,hs=16)=>G(`sp${r}_${ws}`,()=>new T.SphereGeometry(r,ws,hs));
+ const Ca=(r,l)=>G(`ca${r}_${l}`,()=>new T.CapsuleGeometry(r,l,6,16));
+ const La=(k,pts,s=32)=>G('la'+k,()=>new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),s));
+ const add=(g,geo,m,x=0,y=0,z=0,o={})=>{const me=new T.Mesh(geo,m);me.position.set(x,y,z);if(o.r)me.rotation.set(...o.r);if(o.s)me.scale.set(...o.s);g.add(me);return me};
+ const glassM=(c,op=.55)=>P(c,{transparent:true,opacity:op,roughness:.05,clearcoat:1,envMapIntensity:1});
+ const paper=c=>mk('pa'+c,c,{roughness:.75,clearcoat:0});
+ const metal=c=>mk('me'+c,c,{metalness:.85,roughness:.28});
+ /* parametric families */
+ const carton=(g,oc,{body=0xf6f6f2,band,h=.15,w=.065,top=true})=>{add(g,Bx(w,h,w),paper(body),0,h/2);add(g,Bx(w+.002,h*.34,w+.002),P(band??oc,{roughness:.6}),0,h*.45);
+  if(top){add(g,Cy(.0001,w*.71,.02,4),paper(body),0,h+.01,0,{r:[0,Math.PI/4,0]});add(g,Cy(.01,.01,.012,16),P(oc),0,h+.012,w*.18)}return [w+.01,h+.025]};
+ const cup=(g,oc,{body=0xffffff,lid=0xd9d9d9,r=.034,h=.055,band})=>{add(g,Cy(r,r*.82,h,28),mk('cu'+body,body,{roughness:.5}),0,h/2);add(g,Cy(r*1.03,r*1.03,.004,28),metal(lid),0,h+.002);
+  add(g,Cy(r*.97,r*.86,h*.45,28,true),P(band??oc,{side:T.DoubleSide}),0,h*.5);return [r*2+.01,h+.006]};
+ const prof={wine:[[0,0],[.034,0],[.035,.01],[.035,.13],[.029,.155],[.013,.178],[.013,.21]],beer:[[0,0],[.03,0],[.031,.01],[.031,.1],[.022,.13],[.012,.152],[.012,.18]],
+  pet:[[0,0],[.03,0],[.034,.015],[.031,.035],[.034,.055],[.034,.14],[.02,.172],[.013,.18],[.013,.195]],small:[[0,0],[.027,0],[.029,.01],[.029,.09],[.017,.112],[.015,.13]],
+  oil:[[0,0],[.03,0],[.032,.01],[.032,.15],[.018,.175],[.012,.185],[.012,.2]]};
+ const bottle=(g,oc,{p='wine',glass=0x3f6b3a,op=.75,liquid,label=0xf2ede0,labelY=.06,labelH=.05,cap})=>{const pts=prof[p],top=pts[pts.length-1][1],r=pts[2][0];
+  add(g,La(p,pts),glassM(glass,op));if(liquid!=null)add(g,Cy(r*.9,r*.9,top*.62,24),mk('lq'+liquid,liquid,{transparent:true,opacity:.85,roughness:.1}),0,top*.32);
+  if(label!=null)add(g,Cy(r+.0015,r+.0015,labelH,28,true),P(label,{side:T.DoubleSide,roughness:.6}),0,labelY);
+  add(g,Cy(pts[pts.length-1][0]+.002,pts[pts.length-1][0]+.002,.016,16),P(cap??oc),0,top+.006);return [r*2+.012,top+.016]};
+ const can=(g,oc,{color,slim=false,stripe})=>{const r=slim?.027:.033,h=slim?.15:.118;add(g,Cy(r,r,h,30),P(color??oc,{metalness:.7,roughness:.25}),0,h/2);
+  if(stripe!=null)add(g,Cy(r+.001,r+.001,h*.25,30,true),P(stripe,{metalness:.6,roughness:.3,side:T.DoubleSide}),0,h*.55);
+  add(g,Cy(r*.88,r,.008,30),metal(0xdadada),0,h+.004);add(g,Cy(r*.88,r,.006,30),metal(0xcfcfcf),0,.003);return [r*2+.01,h+.008]};
+ const squeeze=(g,oc,{color,cap=0xffffff})=>{add(g,Cy(.018,.02,.022,20),P(cap),0,.011);add(g,La('sq',[[0,.02],[.024,.02],[.033,.05],[.035,.13],[.028,.155],[0,.16]]),P(color,{roughness:.35,clearcoat:.8}));
+  add(g,Cy(.0352,.0352,.035,28,true),P(oc,{side:T.DoubleSide}),0,.1);return [.08,.16]};
+ const tube=(g,oc,{color})=>{add(g,Ca(.022,.09),P(color,{roughness:.4}),0,.016,0,{r:[0,0,Math.PI/2],s:[1,1,.62]});add(g,Cy(.012,.012,.02,16),P(oc),.072,.016,0,{r:[0,0,Math.PI/2]});return [.17,.034]};
+ const jar=(g,oc,{fill,lid,r=.038,h=.1,check=false,bits})=>{add(g,Cy(r*.93,r*.93,h*.85,24),mk('jf'+fill,fill,{roughness:.55}),0,h*.43);add(g,Cy(r,r,h,28),glassM(0xeef3ea,.35),0,h/2);
+  if(bits)for(let i=0;i<5;i++)add(g,Ca(.007,.03),mk('jb'+bits,bits,{roughness:.6}),Math.cos(i*1.3)*r*.55,h*.45,Math.sin(i*1.3)*r*.55,{r:[0,0,.15*i]});
+  add(g,Cy(r*.98,r*.98,.02,28),check?P(0xd8352a,{roughness:.6}):metal(lid??0xc9a23a),0,h+.01);if(check)add(g,Cy(r*1.25,r*1.25,.004,8),paper(0xffffff),0,h+.022);
+  add(g,Cy(r+.0015,r+.0015,h*.3,28,true),P(oc,{side:T.DoubleSide}),0,h*.45);return [r*2+.012,h+.025]};
+ const tub=(g,oc,{food=0xc0702a,w=.14,d=.1,h=.06,clear=true,lid})=>{add(g,Bx(w,h,d),clear?P(0xf2f2f2,{transparent:true,opacity:.55,roughness:.2}):P(0xffffff,{roughness:.4}),0,h/2);
+  if(clear)add(g,Bx(w-.01,h*.65,d-.01),mk('tf'+food,food,{roughness:.8}),0,h*.35);add(g,Bx(w+.008,.013,d+.008),P(lid??oc),0,h+.006);return [w+.016,h+.014]};
+ const tray=(g,oc,{meat=0xe39a92,w=.16,d=.11,stripes=false,n=1})=>{add(g,Bx(w,.016,d),mk('tr',0x222222,{roughness:.6}),0,.008);
+  if(stripes)for(let i=0;i<4;i++){add(g,Bx(w*.85,.006,d*.16),mk('bc',0xd9776b,{roughness:.6}),0,.019+i*.001,(i-1.5)*d*.21);add(g,Bx(w*.85,.0065,d*.05),mk('bf',0xf3e3d6,{roughness:.6}),0,.0195+i*.001,(i-1.5)*d*.21+d*.07)}
+  else for(let i=0;i<n;i++)add(g,Sp(.03),mk('mt'+meat,meat,{roughness:.55,clearcoat:.6}),(i-(n-1)/2)*w/(n+.5),.024,0,{s:[w/(n*.075),.45,d/.075]});
+  add(g,Bx(w+.002,.03,d+.002),P(0xffffff,{transparent:true,opacity:.18,roughness:.05}),0,.02);add(g,Bx(.03,.004,.02),paper(oc),w*.3,.036,d*.25);return [w+.01,.04]};
+ const block=(g,oc,{color,w=.12,h=.04,d=.08,wrap=true})=>{add(g,Bx(w,h,d),P(color,{roughness:.5,metalness:wrap?.35:0}),0,h/2);add(g,Bx(w*.35,h+.002,d+.002),paper(oc),0,h/2);return [w+.01,h]};
+ const ball=(g,oc,{color,r,n,spread,flat=1,stem,shine=.7,tag=true})=>{for(let i=0;i<n;i++){const x=(i-(n-1)/2)*spread,z=(i%2)*r*.6;add(g,Sp(r),mk('bl'+color,color,{roughness:.35,clearcoat:shine}),x,r*flat,z,{s:[1,flat,1]});
+   if(stem)add(g,Cy(.002,.003,.012,6),mk('st'+stem,stem,{roughness:.8}),x,r*flat*2+.004,z)}
+  if(tag)add(g,Bx(.028,.01,.004),paper(oc),0,r*flat*2+.012,0);return [n*spread+r*1.2,r*flat*2+.016]};
+ /* the food library: name pattern -> model */
+ const B={
+  milk:(g,o)=>carton(g,o,{band:0x2b6cd6}),cocoa:(g,o)=>carton(g,o,{body:0x8a4b2a,band:0xf2e3c8}),juice:(g,o)=>carton(g,o,{body:0xff9f1c,band:0x3aa845}),
+  plantmilk:(g,o)=>carton(g,o,{body:0xe8dcc0,band:0x8bb04a}),cream:(g,o)=>carton(g,o,{h:.09,w:.055,band:0x6fa8dc}),
+  sour:(g,o)=>cup(g,o,{r:.045,h:.07,band:0x2a8fd0}),yog:(g,o)=>cup(g,o,{band:0xe8508a}),pudding:(g,o)=>cup(g,o,{body:0x6b3a1f,r:.03,h:.05,band:0xf2c14e}),
+  rudi:(g,o)=>{add(g,Bx(.03,.022,.1),paper(0xd8202a),0,.011);for(let i=0;i<4;i++)add(g,Sp(.005,8,6),paper(0xffffff),.016,.011,(i-1.5)*.022);return [.04,.024]},
+  butter:(g,o)=>block(g,o,{color:0xe6c35c,w:.1,h:.035,d:.055}),marg:(g,o)=>tub(g,o,{w:.11,d:.08,h:.045,clear:false}),
+  turo:(g,o)=>block(g,o,{color:0xf4f1e8,w:.11,h:.04,d:.07,wrap:false}),mozz:(g,o)=>{add(g,Sp(.035),P(0xffffff,{transparent:true,opacity:.5,roughness:.1}),0,.033,0,{s:[1,.9,1]});add(g,Sp(.028),mk('mz',0xfbf8ef,{roughness:.4}),0,.03);return [.08,.065]},
+  slices:(g,o)=>{add(g,Bx(.11,.02,.11),P(0xffffff,{transparent:true,opacity:.3,roughness:.1}),0,.01);add(g,Bx(.1,.016,.1),mk('ts',0xf2c84b,{roughness:.5}),0,.009);add(g,Bx(.04,.003,.03),paper(o),0,.021,.03);return [.12,.024]},
+  cheese:(g,o)=>{const m=add(g,G('wedge',()=>new T.CylinderGeometry(.075,.075,.05,18,1,false,0,Math.PI/3.2)),mk('ch',0xf3c94c,{roughness:.5}),-.02,.025,-.03);
+   for(let i=0;i<3;i++)add(g,Sp(.006,8,6),mk('ho',0xc99a26,{roughness:.8}),.01+i*.012,.012+i*.01,.01+i*.008);add(g,Bx(.025,.004,.02),paper(o),0,.051,0);return [.1,.052]},
+  eggs:(g,o)=>{add(g,Bx(.16,.03,.08),paper(0xbdb6a6),0,.015);for(let i=0;i<6;i++)add(g,Sp(.019),mk('egg',0xf1dcc0,{roughness:.6}),(i%3-1)*.05,.036,(i<3?-1:1)*.019,{s:[1,1.25,1]});add(g,Bx(.03,.004,.02),paper(o),.06,.031,.03);return [.17,.06]},
+  salami:(g,o)=>{add(g,Ca(.024,.13),mk('sa',0x8c2f2a,{roughness:.55}),0,.024,0,{r:[0,0,Math.PI/2]});add(g,Cy(.0245,.0245,.06,20,true),P(0xf3ede0,{side:T.DoubleSide,roughness:.8}),0,.024,0,{r:[0,0,Math.PI/2]});add(g,Bx(.02,.005,.01),paper(o),.03,.05,0);return [.19,.05]},
+  sausage:(g,o)=>{add(g,G('ring',()=>new T.TorusGeometry(.05,.013,12,28,Math.PI*1.3)),mk('ks',0x9b3b1f,{roughness:.4,clearcoat:.8}),0,.013,0,{r:[-Math.PI/2,0,0]});add(g,Bx(.02,.004,.012),paper(o),0,.028,.04);return [.13,.03]},
+  wiener:(g,o)=>{add(g,Bx(.15,.03,.08),P(0xffffff,{transparent:true,opacity:.3,roughness:.1}),0,.015);for(let i=0;i<5;i++)add(g,Ca(.009,.11),mk('vi',0xe58a6a,{roughness:.4,clearcoat:.6}),0,.011,(i-2)*.016,{r:[0,0,Math.PI/2]});add(g,Bx(.03,.004,.02),paper(o),.05,.031,0);return [.16,.034]},
+  bacon:(g,o)=>tray(g,o,{stripes:true}),ham:(g,o)=>tray(g,o,{meat:0xf0a5a0,w:.14,d:.1}),meat:(g,o)=>tray(g,o,{meat:0xd9726a,n:2}),chicken:(g,o)=>tray(g,o,{meat:0xf2c6b0,n:2}),
+  fish:(g,o)=>{add(g,Sp(.03),mk('fi',0xb8c4cc,{metalness:.6,roughness:.25}),0,.022,0,{s:[2.3,.7,.8]});add(g,Cy(.0001,.025,.035,4),mk('fi',0xb8c4cc,{metalness:.6,roughness:.25}),-.08,.022,0,{r:[0,0,Math.PI/2],s:[1,1,.25]});add(g,Bx(.02,.004,.012),paper(o),0,.045,0);return [.2,.046]},
+  ketchup:(g,o)=>squeeze(g,o,{color:0xc81d1d}),mayo:(g,o)=>squeeze(g,o,{color:0xf4ecd0,cap:0x2a5bb5}),mustard:(g,o)=>tube(g,o,{color:0xf0c419}),
+  pickles:(g,o)=>jar(g,o,{fill:0xc9d48a,bits:0x4f6b23,r:.045,h:.13,lid:0x3f7a2a}),jam:(g,o)=>jar(g,o,{fill:0x8e1a2a,check:true,h:.09}),honey:(g,o)=>jar(g,o,{fill:0xe0a21a,h:.085,lid:0xf0c040}),
+  sauce:(g,o)=>jar(g,o,{fill:0xb3361f,r:.033,h:.08}),spread:(g,o)=>jar(g,o,{fill:0x5a3018,r:.04,h:.09,lid:0xffffff}),
+  beer:(g,o)=>bottle(g,o,{p:'beer',glass:0x6b3a12,op:.85,label:0xf3e2b0,labelY:.05,labelH:.04}),beercan:(g,o)=>can(g,o,{color:0xd9a520,stripe:0x1f3d7a}),
+  wine:(g,o)=>bottle(g,o,{p:'wine',glass:0x2f4f2a,op:.85,label:0xf2ede0}),soda:(g,o)=>bottle(g,o,{p:'pet',glass:0xdde7e2,op:.35,liquid:0x2a120a,label:0xd71920,labelY:.09,labelH:.04}),
+  water:(g,o)=>bottle(g,o,{p:'pet',glass:0xcfe6f5,op:.3,liquid:0xe6f4fb,label:0x2f7fd0,labelY:.09,labelH:.035}),kefir:(g,o)=>bottle(g,o,{p:'small',glass:0xffffff,op:.95,label:0x4aa3df,labelY:.05}),
+  oil:(g,o)=>bottle(g,o,{p:'oil',glass:0xf0d34a,op:.6,liquid:0xe9b81a,label:0x2a6a2a,labelY:.07}),energy:(g,o)=>can(g,o,{color:0x151515,slim:true,stripe:0x6ad13b}),
+  pizza:(g,o)=>{add(g,Bx(.2,.03,.2),paper(0xc9a16b),0,.015);add(g,Sp(.03,16,8),mk('pz',0xc8302a,{roughness:.7}),0,.031,0,{s:[1.6,.08,1.6]});add(g,Bx(.03,.004,.02),paper(o),.07,.031,.07);return [.21,.035]},
+  soup:(g,o)=>{add(g,Cy(.07,.066,.08,32),metal(0xc8ccd0),0,.04);add(g,Cy(.072,.072,.006,32),metal(0xb8bcc0),0,.083);add(g,Sp(.01,10,8),mk('kn',0x222222,{roughness:.5}),0,.092);
+   for(const s of [-1,1])add(g,Bx(.03,.01,.016),mk('kn',0x222222,{roughness:.5}),s*.085,.07,0);add(g,Bx(.03,.004,.02),paper(o),0,.088,.04);return [.2,.1]},
+  leftover:(g,o)=>tub(g,o,{}),cake:(g,o)=>{add(g,G('cake',()=>new T.CylinderGeometry(.07,.07,.05,16,1,false,0,Math.PI/4)),mk('ck',0x7a4524,{roughness:.7}),-.02,.025,-.03);
+   add(g,G('cakec',()=>new T.CylinderGeometry(.07,.07,.012,16,1,false,0,Math.PI/4)),mk('cc',0xfbf3e4,{roughness:.5}),-.02,.056,-.03);add(g,Sp(.008,10,8),mk('cr',0xc81d3a,{roughness:.3,clearcoat:1}),.0,.066,.02);return [.09,.07]},
+  bread:(g,o)=>{add(g,Ca(.042,.1),mk('br',0xb97a3c,{roughness:.85}),0,.036,0,{r:[0,0,Math.PI/2],s:[1,1,.9]});add(g,Bx(.02,.004,.012),paper(o),0,.078,0);return [.2,.08]},
+  tomato:(g,o)=>ball(g,o,{color:0xd42a1e,r:.026,n:3,spread:.05,flat:.85,stem:0x3d7a1e}),pepper:(g,o)=>ball(g,o,{color:0xe23a1a,r:.033,n:2,spread:.07,flat:1.15,stem:0x3d7a1e}),
+  cucumber:(g,o)=>{for(let i=0;i<2;i++)add(g,Ca(.018,.13),mk('cu2',0x2f5d1c,{roughness:.5,clearcoat:.4}),0,.018,(i-.5)*.04,{r:[0,0,Math.PI/2]});add(g,Bx(.02,.004,.012),paper(o),0,.038,0);return [.18,.04]},
+  carrot:(g,o)=>{for(let i=0;i<3;i++){add(g,Cy(.014,.0015,.13,12),mk('ca',0xf07a12,{roughness:.6}),0,.014,(i-1)*.03,{r:[0,0,Math.PI/2]});add(g,Cy(.001,.008,.03,6),mk('cg',0x3d8a2a,{roughness:.8}),.075,.016,(i-1)*.03,{r:[0,0,Math.PI/2]})}add(g,Bx(.02,.004,.012),paper(o),0,.032,0);return [.2,.034]},
+  onion:(g,o)=>{for(let i=0;i<2;i++){add(g,Sp(.03),mk('on',0xb98a4a,{roughness:.5,clearcoat:.5}),(i-.5)*.065,.029,0,{s:[1,.95,1]});add(g,Cy(.001,.008,.02,8),mk('on',0xb98a4a,{roughness:.5}),(i-.5)*.065,.064,0)}add(g,Bx(.025,.01,.004),paper(o),0,.07,0);return [.14,.08]},
+  lemon:(g,o)=>ball(g,o,{color:0xf2d21a,r:.026,n:2,spread:.065,flat:.85,tag:true}),apple:(g,o)=>ball(g,o,{color:0xc8221e,r:.032,n:2,spread:.07,flat:.92,stem:0x5a3a1a}),
+  orange:(g,o)=>ball(g,o,{color:0xf08a12,r:.032,n:2,spread:.07,flat:.95,shine:.3}),
+  grapes:(g,o)=>{for(let i=0;i<14;i++){const a=i*2.4,rr=.012+(i%4)*.008;add(g,Sp(.011,12,10),mk('gr',0x5a2a6a,{roughness:.25,clearcoat:1}),Math.cos(a)*rr,.06-i*.0035,Math.sin(a)*rr)}add(g,Bx(.025,.01,.004),paper(o),0,.08,0);return [.08,.085]},
+  lettuce:(g,o)=>{for(let i=0;i<7;i++)add(g,Sp(.035),mk('le'+(i%2),i%2?0x8cc63e:0x6aa832,{roughness:.6,transparent:true,opacity:.95}),Math.cos(i)*.015,.035+(i%3)*.006,Math.sin(i)*.015,{s:[1.1,.8,1.1]});add(g,Bx(.025,.01,.004),paper(o),0,.075,0);return [.1,.08]},
+  broccoli:(g,o)=>{add(g,Cy(.012,.016,.05,10),mk('bs',0x8bb04a,{roughness:.7}),0,.025);for(let i=0;i<7;i++)add(g,Sp(.02,12,10),mk('bh',0x2f6a1e,{roughness:.9}),Math.cos(i*.9)*.022*(i?1:0),.06+(i?0:.01),Math.sin(i*.9)*.022*(i?1:0));add(g,Bx(.025,.01,.004),paper(o),0,.09,0);return [.08,.09]},
+  avocado:(g,o)=>ball(g,o,{color:0x2f3d1a,r:.03,n:2,spread:.065,flat:1.2,shine:.2})
+ };
  function makeItem(it){
-  const g=new T.Group(),k=kind(it.name),oc=new T.Color(colorOf(it.owner));let h;
-  if(k==='carton'){h=.17;const b=new T.Mesh(G('ct',()=>new T.BoxGeometry(.065,.15,.065)),mat(0xf6f6f2,{roughness:.6}));b.position.y=.075;g.add(b);
-   const band=new T.Mesh(G('ctb',()=>new T.BoxGeometry(.067,.05,.067)),mat(oc));band.position.y=.07;g.add(band);
-   const top=new T.Mesh(G('ctt',()=>new T.CylinderGeometry(.0001,.046,.02,4,1)),mat(0xf6f6f2,{roughness:.6}));top.rotation.y=Math.PI/4;top.position.y=.16;g.add(top);
-   const cap=new T.Mesh(G('ctc',()=>new T.CylinderGeometry(.01,.01,.012,16)),mat(oc));cap.position.set(0,.16,.012);g.add(cap)}
-  else if(k==='can'){h=.125;const b=new T.Mesh(G('cn',()=>new T.CylinderGeometry(.033,.033,.12,28)),mat(oc,{metalness:.7,roughness:.28}));b.position.y=.06;g.add(b);
-   const t=new T.Mesh(G('cnt',()=>new T.CylinderGeometry(.029,.033,.008,28)),mat(0xd8d8d8,{metalness:1,roughness:.25}));t.position.y=.124;g.add(t)}
-  else if(k==='bottle'){h=.2;const gm=mat(0x5a8a52,{transparent:true,opacity:.72,roughness:.08,clearcoat:1});
-   const b=new T.Mesh(G('bt',()=>new T.CylinderGeometry(.032,.032,.13,24)),gm);b.position.y=.065;g.add(b);
-   const s=new T.Mesh(G('bts',()=>new T.CylinderGeometry(.013,.032,.04,24)),gm);s.position.y=.15;g.add(s);
-   const nk=new T.Mesh(G('btn',()=>new T.CylinderGeometry(.013,.013,.025,16)),gm);nk.position.y=.18;g.add(nk);
-   const c=new T.Mesh(G('btc',()=>new T.CylinderGeometry(.015,.015,.014,16)),mat(oc));c.position.y=.197;g.add(c);
-   const l=new T.Mesh(G('btl',()=>new T.CylinderGeometry(.0325,.0325,.05,24,1,true)),mat(0xf3efe4));l.position.y=.065;g.add(l)}
-  else if(k==='jar'){h=.12;const gm=mat(0xe8f0e4,{transparent:true,opacity:.45,roughness:.05,clearcoat:1});
-   const fillc=new T.Mesh(G('jf',()=>new T.CylinderGeometry(.036,.036,.08,24)),mat([0x6f7d2b,0xb3361f,0xd4a017,0x7a3b1d][it.name.length%4],{roughness:.6}));fillc.position.y=.045;g.add(fillc);
-   const b=new T.Mesh(G('jb',()=>new T.CylinderGeometry(.04,.04,.1,24)),gm);b.position.y=.05;g.add(b);
-   const lid=new T.Mesh(G('jl',()=>new T.CylinderGeometry(.038,.038,.02,24)),mat(oc,{metalness:.5,roughness:.3}));lid.position.y=.11;g.add(lid)}
-  else if(k==='tub'){h=.08;const b=new T.Mesh(G('tb',()=>new T.BoxGeometry(.14,.06,.1)),mat(0xf2f2f2,{transparent:true,opacity:.6,roughness:.2}));b.position.y=.03;g.add(b);
-   const fl=new T.Mesh(G('tbf',()=>new T.BoxGeometry(.13,.04,.09)),mat(0xc0702a,{roughness:.8}));fl.position.y=.022;g.add(fl);
-   const lid=new T.Mesh(G('tbl',()=>new T.BoxGeometry(.148,.014,.108)),mat(oc));lid.position.y=.067;g.add(lid)}
-  else if(k==='fruit'){h=.07;const c=fruitCol(it.name);for(let i=0;i<3;i++){const s=new T.Mesh(G('fr',()=>new T.SphereGeometry(.03,24,16)),mat(c,{roughness:.35,clearcoat:.8}));s.scale.y=.92;s.position.set((i-1)*.045,.028,(i%2)*.02);g.add(s)}
-   const tag=new T.Mesh(G('frt',()=>new T.BoxGeometry(.03,.012,.004)),mat(oc));tag.position.set(0,.06,.03);g.add(tag)}
-  else{h=.05;const b=new T.Mesh(G('bk',()=>new T.BoxGeometry(.12,.04,.08)),mat(0xf1d27a,{roughness:.5}));b.position.y=.02;g.add(b);
-   const w=new T.Mesh(G('bkw',()=>new T.BoxGeometry(.122,.042,.03)),mat(oc));w.position.y=.02;g.add(w)}
+  const g=new T.Group(),oc=new T.Color(colorOf(it.owner)),key=foodKey(it.name);
+  const [w,h]=(B[key]||B[['milk','sauce','leftover','butter'][[...it.name].reduce((a,c)=>a+c.charCodeAt(0),0)%4]])(g,oc);
   g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.userData.id=it.id;m.renderOrder=1}});
-  g.userData.h=h;g.userData.w={carton:.075,can:.075,bottle:.075,jar:.09,tub:.16,fruit:.15,block:.13}[k];
+  g.userData.h=h;g.userData.w=w;
   return g}
  const meshes=new Map();
  function layout(list,x0,x1,zFront,zBack,place){
@@ -482,8 +559,8 @@ function initScene(){
   LB.innerHTML='';labelEls=[];
   for(const it of items){const m=meshes.get(it.id);if(!m)continue;const n=left(it);
    const el=document.createElement('button');el.className='lb off '+lvl(n);el.dataset.id=it.id;
-   el.innerHTML=`${av(it.owner)}<span>${esc(it.name.length>18?it.name.slice(0,17)+'…':it.name)}</span>${n!=null?`<span class="d">${short(n)}</span>`:''}`;
-   const k=inZone(it.zone).findIndex(x=>x.id===it.id);LB.appendChild(el);labelEls.push({el,obj:m,off:m.userData.h+.018,zone:it.zone,dy:k%2?-26:0})}
+   el.innerHTML=`${av(it.owner)}<span>${esc(it.name.length>18?it.name.slice(0,17)+'…':it.name)}</span>${n!=null&&n<=3?`<span class="d">${short(n)}</span>`:''}`;
+   const k=inZone(it.zone).findIndex(x=>x.id===it.id);LB.appendChild(el);labelEls.push({el,obj:m,off:m.userData.h+.018,zone:it.zone,dy:[0,-27,-54][k%3]})}
   for(const z in zoneAnchor){const [x,y,zz,par]=zoneAnchor[z];
    const o=new T.Object3D();o.position.set(x,y,zz);par.add(o);
    const el=document.createElement('button');el.className='lb add off';el.dataset.add=z;el.setAttribute('aria-label','Új: '+Z[z]);el.textContent='+';LB.appendChild(el);labelEls.push({el,obj:o,off:0,zone:z,anchor:true})}
