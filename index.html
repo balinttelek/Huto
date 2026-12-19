@@ -183,7 +183,7 @@ function addSheet(zone){
  $('fAdd').onsubmit=async e=>{e.preventDefault();const name=$('fName').value.trim();if(!name){$('fName').focus();return}
   const data={name,zone:$('fZone').value,owner,addedBy:me,addedAt:Date.now(),exp:exp==null?null:dayStr(exp)};
   closeSheet();
-  if(db){try{await db.collection('items').add(data)}catch(err){toast('Nem sikerült menteni')}}
+  if(db){try{await db.collection('items').add(data)}catch(err){toast('Nem sikerült menteni: '+(err&&err.message||'ismeretlen hiba'))}}
   else{items.push({id:'l'+Date.now(),...data});changed()}
  };
 }
@@ -203,13 +203,13 @@ function itemSheet(id){
 }
 async function patch(id,p){
  const it=items.find(i=>i.id===id);if(!it)return;Object.assign(it,p);changed();
- if(db){try{await db.doc('items/'+id).update(p)}catch(e){toast('Nem sikerült menteni')}}
+ if(db){try{await db.doc('items/'+id).update(p)}catch(e){toast('Nem sikerült menteni: '+(e&&e.message||'ismeretlen hiba'))}}
 }
 async function remove(it,why){
  closeSheet();lastDel={...it};
  items=items.filter(i=>i.id!==it.id);changed();
  toast(`${it.name}: ${why}`,true);
- if(db){try{await db.doc('items/'+it.id).delete()}catch(e){toast('Nem sikerült törölni')}}
+ if(db){try{await db.doc('items/'+it.id).delete()}catch(e){toast('Nem sikerült törölni: '+(e&&e.message||'ismeretlen hiba'))}}
 }
 $('undo').onclick=async()=>{if(!lastDel)return;const {id,...data}=lastDel;lastDel=null;$('toast').classList.remove('on');
  if(db){try{await db.doc('items/'+id).set(data)}catch(e){toast('Nem sikerült visszaállítani')}}else{items.push({id,...data});changed()}};
@@ -596,7 +596,7 @@ function showBanner(t){$('banner').textContent=t;$('banner').hidden=false}
  if(!db){clearTimeout(timer);loaded=true;showBanner('Nincs beállítva a közös tárolás, ezért amit beírsz, csak ezen a képernyőn marad meg.');changed();return}
  db.collection('members').onSnapshot(s=>{members=s.docs.map(d=>d.data()).filter(Boolean);changed()},()=>{});
  db.collection('items').onSnapshot(s=>{clearTimeout(timer);loaded=true;$('banner').hidden=true;items=s.docs.map(d=>({id:d.id,...d.data()}));changed();if(!me&&view!=='closed'&&!sheetOpen())whoSheet()},
-  err=>{clearTimeout(timer);loaded=true;showBanner(err&&err.code==='permission_denied'?'Nincs jogod szerkeszteni ezt a hűtőt. Kérd meg, aki megosztotta, hogy adjon hozzáférést.':'A közös hűtő most nem töltődik be.');changed()});
+  err=>{clearTimeout(timer);loaded=true;showBanner(err&&err.code==='permission_denied'?'Nincs jogod szerkeszteni ezt a hűtőt. Kérd meg, aki megosztotta, hogy adjon hozzáférést.':'A közös hűtő most nem töltődik be: '+(err&&err.message||''));changed()});
 })();
 }
 </script>
