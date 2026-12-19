@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hűtő</title>
+<meta name="description" content="Közös hűtő a lakótársakkal: mi van bent, kié és mikor jár le.">
+<meta name="theme-color" content="#2a1a12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hűtő">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+body{margin:0;-webkit-text-size-adjust:100%}
+:root{color-scheme:light dark;
+--bg:light-dark(#efe6d6,#120d0a);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#111,#f5f5f7);--sub:light-dark(#6e6e73,#98989d);
+--fill:light-dark(#ececf0,#2c2c2e);--glass:light-dark(rgba(255,255,255,.72),rgba(28,28,30,.72));
+--blue:light-dark(#007aff,#0a84ff);--red:light-dark(#ff3b30,#ff453a);--orange:light-dark(#ff9500,#ff9f0a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#stage{position:fixed;inset:0;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--sub);font-size:15px;pointer-events:none}
+.glass{background:var(--glass);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6)}
+.top{position:fixed;left:0;right:0;top:0;z-index:5;padding:calc(env(safe-area-inset-top,0px) + 8px) max(14px,env(safe-area-inset-right,0px)) 8px max(14px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;pointer-events:none}
+.top>*{pointer-events:auto}
+.ttl{justify-self:center;text-align:center;border-radius:14px;padding:6px 16px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.ttl h1{margin:0;font-size:16px;font-weight:600;line-height:1.2}.ttl small{color:var(--sub);font-size:12px}
+.rb{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;flex:none}
+.soon{position:fixed;left:0;right:0;z-index:5;top:calc(env(safe-area-inset-top,0px) + 64px);display:flex;gap:8px;overflow-x:auto;padding:0 max(14px,env(safe-area-inset-left,0px));scrollbar-width:none}
+.soon::-webkit-scrollbar{display:none}
+.soon button{flex:none;border-radius:999px;padding:7px 12px;font-size:13px;display:flex;gap:6px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.banner{position:fixed;z-index:5;left:max(14px,env(safe-area-inset-left,0px));right:max(14px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 72px);text-align:center;border-radius:12px;padding:10px 12px;font-size:13px;color:var(--sub)}
+.dock{position:fixed;z-index:5;left:0;right:0;margin:0 auto;width:max-content;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);border-radius:16px;padding:4px;display:grid;grid-template-columns:repeat(4,auto);gap:2px;box-shadow:0 6px 24px rgba(0,0,0,.16);max-width:calc(100% - 28px)}
+.dock button{min-height:42px;padding:0 13px;border-radius:12px;font-size:14px;font-weight:600;color:var(--sub);white-space:nowrap}
+.dock button.on{background:var(--card);color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+#labels{position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.93);color:#1c1c1e;border-radius:999px;padding:3px 9px 3px 3px;font-size:12px;font-weight:600;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.22);white-space:nowrap;transition:opacity .25s;will-change:transform;min-height:26px}
+.lb .av{width:20px;height:20px;font-size:10px}
+.lb .d{color:#8e8e93;font-weight:700}
+.lb.warn{box-shadow:0 0 0 2px #ff9500,0 2px 8px rgba(0,0,0,.22)}.lb.warn .d{color:#c76a00}
+.lb.bad{box-shadow:0 0 0 2px #ff3b30,0 2px 8px rgba(0,0,0,.22);background:#fff2f1}.lb.bad .d{color:#d70015}
+.lb.add{padding:0;width:34px;height:34px;justify-content:center;font-size:22px;font-weight:400;color:#007aff;background:rgba(255,255,255,.88);border:1.5px dashed #007aff}
+.lb.zn{background:rgba(20,20,22,.6);color:#fff;font-weight:500;font-size:11px;padding:3px 8px;box-shadow:none;pointer-events:none;min-height:0}
+.lb.off{opacity:0;pointer-events:none}
+.lb.hint{background:rgba(0,122,255,.92);color:#fff;font-size:14px;padding:0 14px 0 10px;min-height:38px;gap:8px;box-shadow:0 4px 14px rgba(0,80,200,.35)}
+.pulse{width:10px;height:10px;border-radius:50%;background:#fff;position:relative}.pulse::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid #fff;animation:pl 1.6s ease-out infinite}
+@keyframes pl{0%{transform:scale(.5);opacity:1}100%{transform:scale(1.8);opacity:0}}
+#list{position:fixed;inset:0;z-index:4;background:var(--bg);overflow-y:auto;padding:calc(env(safe-area-inset-top,0px) + 70px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 90px) max(16px,env(safe-area-inset-left,0px))}
+#list h2{font-size:13px;color:var(--sub);font-weight:600;margin:18px 4px 8px}
+.grp{background:var(--card);border-radius:14px;overflow:hidden}
+.row{width:100%;display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:52px;text-align:left;border-top:1px solid light-dark(rgba(60,60,67,.12),rgba(84,84,88,.4))}
+.row:first-child{border-top:0}.row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .d{font-size:13px;color:var(--sub)}
+.row .d.warn{color:var(--orange);font-weight:600}.row .d.bad{color:var(--red);font-weight:600}
+.row.addr{color:var(--blue);font-weight:500}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;opacity:0;transition:opacity .25s}
+.scrim.on{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-width:560px;margin:0 auto;background:var(--card);border-radius:16px 16px 0 0;padding:8px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 18px) max(16px,env(safe-area-inset-left,0px));transform:translateY(105%);transition:transform .32s cubic-bezier(.3,.8,.2,1);max-height:88vh;overflow-y:auto}
+.sheet.on{transform:none}
+.sheet .gb{width:36px;height:5px;border-radius:3px;background:var(--fill);margin:0 auto 10px}
+.sh{position:sticky;top:-8px;z-index:1;background:var(--card);margin:-8px 0 0;padding:8px 0 0;display:grid}
+.sh .x{position:absolute;right:-6px;top:4px;min-height:44px;padding:0 8px;color:var(--blue);font-size:17px}
+.sheet h3{margin:4px 0 4px;font-size:22px;line-height:1.15}
+.meta{color:var(--sub);font-size:14px;margin:0 0 14px}
+.f{display:block;margin:14px 0 0}.f>span{display:block;font-size:13px;color:var(--sub);margin:0 0 6px;font-weight:500}
+input[type=text],select{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--fill);border:0;border-radius:12px;padding:12px 14px;min-height:46px;appearance:none;-webkit-appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(-45deg,transparent 50%,var(--sub) 50%);background-position:calc(100% - 20px) 52%,calc(100% - 14px) 52%;background-size:6px 6px;background-repeat:no-repeat}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{background:var(--fill);border-radius:999px;padding:8px 14px;font-size:15px;min-height:40px}
+.chips button.on{background:var(--blue);color:#fff}
+.acts{display:grid;gap:10px;margin-top:20px}
+.btn{min-height:50px;border-radius:14px;font-weight:600;font-size:17px;background:var(--fill)}
+.btn.p{background:var(--blue);color:#fff}.btn.r{color:var(--red)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.who{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.who button{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:999px;padding:6px 14px 6px 6px;min-height:44px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);transform:translate(-50%,240%);z-index:30;background:rgba(30,30,32,.92);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:14px;font-size:15px;transition:transform .3s;max-width:calc(100% - 32px)}
+.toast.on{transform:translate(-50%,0)}
+.toast button{color:#64d2ff;font-weight:600;min-height:36px;padding:0 6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="stage" aria-label="A konyha és a hűtő 3D-ben"></div>
+<div id="load">A konyha betöltése…</div>
+<div id="labels"></div>
+
+<div class="top">
+ <button class="rb glass" id="listBtn" aria-label="Lista nézet"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 5h11M6 10h11M6 15h11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="2.5" cy="5" r="1.4" fill="currentColor"/><circle cx="2.5" cy="10" r="1.4" fill="currentColor"/><circle cx="2.5" cy="15" r="1.4" fill="currentColor"/></svg></button>
+ <div class="ttl glass"><h1>Hűtő</h1><small id="sub">Betöltés…</small></div>
+ <button class="rb glass" id="meBtn" aria-label="Ki vagyok"><span class="av" id="meAv">?</span></button>
+</div>
+<div class="soon" id="soon"></div>
+<div class="banner glass" id="banner" hidden></div>
+<div id="list" hidden></div>
+<nav class="dock glass" id="dock">
+ <button data-v="closed">Zárva</button><button data-v="shelves">Polcok</button><button data-v="door">Ajtó</button><button data-v="drawer">Fiók</button>
+</nav>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+<div class="toast" id="toast"><span id="tMsg"></span><button id="undo">Visszavonás</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script>
+{
+/* ================= data & helpers ================= */
+const Z={s1:'Felső polc',s2:'Második polc',s3:'Harmadik polc',s4:'Alsó polc',cr:'Zöldséges fiók',d1:'Felső ajtórekesz',d2:'Középső ajtórekesz',d3:'Alsó ajtórekesz'};
+const COLORS=['#007aff','#ff9500','#34c759','#af52de','#ff2d55','#5ac8fa','#a2845e'];
+const EXP=[['Ma',0],['Holnap',1],['3 nap',3],['1 hét',7],['2 hét',14],['1 hónap',30],['Nincs',null]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items=[],members=[],db=null,me='',loaded=false,lastDel=null,toastT;
+try{me=localStorage.getItem('hutoName')||''}catch(e){}
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const dayStr=n=>{const d=today();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const parseDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const left=it=>it.exp?Math.round((parseDay(it.exp)-today())/864e5):null;
+const MON=['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'];
+const fmt=d=>MON[d.getMonth()]+' '+d.getDate()+'.';
+const leftTxt=n=>n==null?'':n<0?(-n)+' napja lejárt':n===0?'ma jár le':n===1?'holnap':n+' nap';
+const short=n=>n==null?'':n<0?'lejárt':n===0?'ma':n===1?'holnap':n+' nap';
+const lvl=n=>n==null?'':n<=0?'bad':n<=2?'warn':'';
+const colorOf=name=>{if(!name||name==='Közös')return '#8e8e93';const m=members.find(x=>x.name===name);if(m&&m.color)return m.color;let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
+const av=name=>`<span class="av" style="background:${colorOf(name)}">${esc(name==='Közös'?'K':(name||'?').charAt(0).toUpperCase())}</span>`;
+const sorted=()=>[...items].sort((a,b)=>(left(a)??999)-(left(b)??999));
+const inZone=z=>items.filter(i=>i.zone===z).sort((a,b)=>(a.addedAt||0)-(b.addedAt||0));
+const soonList=()=>sorted().filter(i=>{const l=left(i);return l!=null&&l<=2});
+
+/* ================= UI chrome ================= */
+let view='closed';
+function renderChrome(){
+ const n=items.length;
+ $('sub').textContent=loaded?(n?n+' dolog van bent':'Üres a hűtő'):'Betöltés…';
+ const s=soonList();
+ $('soon').innerHTML=s.map(i=>`<button class="glass" data-id="${esc(i.id)}"><span class="dot" style="background:${left(i)<=0?'var(--red)':'var(--orange)'}"></span>${esc(i.name)} · ${leftTxt(left(i))}</button>`).join('');
+ $('soon').hidden=!s.length||!$('list').hidden;
+ $('meAv').outerHTML=`<span class="av" id="meAv" style="background:${colorOf(me)}">${esc((me||'?').charAt(0).toUpperCase())}</span>`;
+ for(const b of $('dock').children)b.classList.toggle('on',b.dataset.v===view);
+ if(!$('list').hidden)renderList();
+}
+function renderList(){
+ $('list').innerHTML=Object.keys(Z).map(z=>`<h2>${Z[z]}</h2><div class="grp">${inZone(z).map(i=>{const n=left(i);return `<button class="row" data-id="${esc(i.id)}">${av(i.owner)}<span class="n">${esc(i.name)}</span><span class="d ${lvl(n)}">${n==null?'':leftTxt(n)}</span></button>`}).join('')}<button class="row addr" data-add="${z}">+ Hozzáadás ide</button></div>`).join('');
+}
+
+/* ================= sheets ================= */
+function openSheet(html){const s=$('sheet');s.innerHTML='<div class="sh"><div class="gb"></div><button type="button" class="x" id="shX">Mégse</button></div>'+html;$('shX').onclick=closeSheet;
+ {let y0=null;const hd=s.querySelector('.sh');hd.ontouchstart=e=>{y0=e.touches[0].clientY};hd.ontouchend=e=>{if(y0!=null&&e.changedTouches[0].clientY-y0>50)closeSheet();y0=null}}$('scrim').hidden=false;requestAnimationFrame(()=>{$('scrim').classList.add('on');s.classList.add('on')})}
+function closeSheet(){document.activeElement&&document.activeElement.blur&&document.activeElement.blur();$('scrim').classList.remove('on');$('sheet').classList.remove('on');setTimeout(()=>{$('scrim').hidden=true},260)}
+$('scrim').onclick=closeSheet;
+const sheetOpen=()=>$('sheet').classList.contains('on');
+const zoneSel=cur=>`<select id="fZone">${Object.entries(Z).map(([k,v])=>`<option value="${k}"${k===cur?' selected':''}>${v}</option>`).join('')}</select>`;
+const expChips=cur=>`<div class="chips" id="fExp">${EXP.map(([l,d])=>`<button type="button" data-d="${d}" class="${d===cur?'on':''}">${l}</button>`).join('')}</div>`;
+function wireChips(box,cb){box.onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of box.children)x.classList.toggle('on',x===b);cb(b.dataset.d==='null'?null:+b.dataset.d)}}
+
+function addSheet(zone){
+ if(!me)return whoSheet(()=>addSheet(zone));
+ let exp=7,owner=me;
+ openSheet(`<form id="fAdd"><h3>Mit raktál be?</h3>
+ <label class="f"><span>Megnevezés</span><input type="text" id="fName" maxlength="40" autocomplete="off" placeholder="pl. tej, maradék lecsó"></label>
+ <div class="f"><span>Mikor jár le?</span>${expChips(7)}</div>
+ <div class="f"><span>Kié?</span><div class="chips" id="fOwn"><button type="button" data-o="${esc(me)}" class="on">Enyém</button><button type="button" data-o="Közös">Közös</button></div></div>
+ <label class="f"><span>Hova</span>${zoneSel(zone)}</label>
+ <div class="acts"><button class="btn p" type="submit">Berakom</button></div></form>`);
+ wireChips($('fExp'),d=>exp=d);
+ $('fOwn').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('fOwn').children)x.classList.toggle('on',x===b);owner=b.dataset.o};
+ setTimeout(()=>$('fName').focus(),300);
+ $('fAdd').onsubmit=async e=>{e.preventDefault();const name=$('fName').value.trim();if(!name){$('fName').focus();return}
+  const data={name,zone:$('fZone').value,owner,addedBy:me,addedAt:Date.now(),exp:exp==null?null:dayStr(exp)};
+  closeSheet();
+  if(db){try{await db.collection('items').add(data)}catch(err){toast('Nem sikerült menteni')}}
+  else{items.push({id:'l'+Date.now(),...data});changed()}
+ };
+}
+function itemSheet(id){
+ const it=items.find(i=>i.id===id);if(!it)return;
+ const n=left(it);
+ const by=it.owner==='Közös'?`Közös · ${esc(it.addedBy||'valaki')} rakta be`:`${esc(it.owner)} rakta be`;
+ openSheet(`<h3>${esc(it.name)}</h3>
+ <p class="meta">${by} · ${fmt(new Date(it.addedAt||Date.now()))}<br>${esc(Z[it.zone]||'')} · ${it.exp?`lejár: ${fmt(parseDay(it.exp))} (${leftTxt(n)})`:'nincs lejárat megadva'}</p>
+ <div class="f"><span>Lejárat módosítása (mától)</span>${expChips(-1)}</div>
+ <label class="f"><span>Hol van</span>${zoneSel(it.zone)}</label>
+ <div class="acts"><div class="two"><button class="btn p" id="ate">Elfogyott</button><button class="btn r" id="tossed">Kidobtuk</button></div></div>`);
+ wireChips($('fExp'),d=>patch(it.id,{exp:d==null?null:dayStr(d)}));
+ $('fZone').onchange=e=>patch(it.id,{zone:e.target.value});
+ $('ate').onclick=()=>remove(it,'elfogyott');
+ $('tossed').onclick=()=>remove(it,'kidobva');
+}
+async function patch(id,p){
+ const it=items.find(i=>i.id===id);if(!it)return;Object.assign(it,p);changed();
+ if(db){try{await db.doc('items/'+id).update(p)}catch(e){toast('Nem sikerült menteni')}}
+}
+async function remove(it,why){
+ closeSheet();lastDel={...it};
+ items=items.filter(i=>i.id!==it.id);changed();
+ toast(`${it.name}: ${why}`,true);
+ if(db){try{await db.doc('items/'+it.id).delete()}catch(e){toast('Nem sikerült törölni')}}
+}
+$('undo').onclick=async()=>{if(!lastDel)return;const {id,...data}=lastDel;lastDel=null;$('toast').classList.remove('on');
+ if(db){try{await db.doc('items/'+id).set(data)}catch(e){toast('Nem sikerült visszaállítani')}}else{items.push({id,...data});changed()}};
+function toast(msg,undo){$('tMsg').textContent=msg;$('undo').hidden=!undo;const t=$('toast');t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),5000)}
+function whoSheet(after){
+ openSheet(`<form id="fWho"><h3>Ki vagy?</h3><p class="meta">Ezzel a névvel jelenik meg, amit beraksz. Ezen a telefonon megjegyzi.</p>
+ ${members.length?`<div class="who" id="wList">${members.map(m=>`<button type="button" data-n="${esc(m.name)}">${av(m.name)}${esc(m.name)}</button>`).join('')}</div>`:''}
+ <label class="f"><span>${members.length?'Vagy új név':'A neved'}</span><input type="text" id="wName" maxlength="20" autocomplete="given-name" placeholder="pl. Bálint"></label>
+ <div class="acts"><button class="btn p" type="submit">Kész</button></div></form>`);
+ const pick=async name=>{name=name.trim();if(!name)return;me=name;try{localStorage.setItem('hutoName',me)}catch(e){}
+  if(db&&!members.some(m=>m.name===me)){const used=members.map(m=>m.color);const color=COLORS.find(c=>!used.includes(c))||COLORS[members.length%COLORS.length];
+   try{await db.doc('members/m_'+Array.from(me.toLowerCase()).map(c=>/[a-z0-9]/.test(c)?c:'_'+c.codePointAt(0).toString(16)).join('')).set({name:me,color})}catch(e){}}
+  closeSheet();changed();after&&setTimeout(after,320)};
+ if($('wList'))$('wList').onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.n)};
+ $('fWho').onsubmit=e=>{e.preventDefault();pick($('wName').value)};
+}
+document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-add]');if(a)return addSheet(a.dataset.add);
+ const g=e.target.closest('[data-go]');if(g)return setView(g.dataset.go);
+ const it=e.target.closest('[data-id]');if(it)return itemSheet(it.dataset.id);
+});
+$('meBtn').onclick=()=>whoSheet();
+const LIST_ICON=$('listBtn').innerHTML,BACK_ICON='<svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function showList(on){const l=$('list');if(l.dataset.only)return;l.hidden=!on;if(on)renderList();$('labels').hidden=on;$('soon').hidden=on||!soonList().length;$('listBtn').innerHTML=on?BACK_ICON:LIST_ICON;$('listBtn').setAttribute('aria-label',on?'Vissza a hűtőhöz':'Lista nézet')}
+$('listBtn').onclick=()=>showList($('list').hidden);
+
+/* ================= 3D ================= */
+let S=null; // scene api
+function changed(){renderChrome();S&&S.sync()}
+
+function initScene(){
+ const T=window.THREE;if(!T)throw new Error('no three');
+ const stage=$('stage');
+ const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.95;
+ R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+ stage.appendChild(R.domElement);
+ const scene=new T.Scene();scene.background=new T.Color(0x2a1a12);
+ const cam=new T.PerspectiveCamera(38,1,0.05,30);
+ let dragging=false;
+
+ /* --- environment for reflections --- */
+ const pm=new T.PMREMGenerator(R);
+ {const es=new T.Scene();
+  es.add(new T.Mesh(new T.BoxGeometry(8,4,8),new T.MeshBasicMaterial({color:0x8a7b6e,side:T.BackSide})));
+  const lm=c=>new T.MeshBasicMaterial({color:new T.Color().setRGB(c,c,c*.96)});
+  const p1=new T.Mesh(new T.PlaneGeometry(2.4,1.6),lm(9));p1.position.set(-3.9,1.2,0.6);p1.rotation.y=Math.PI/2;es.add(p1);
+  const p2=new T.Mesh(new T.PlaneGeometry(3,.4),lm(6));p2.position.set(0,1.95,1.5);p2.rotation.x=Math.PI/2;es.add(p2);
+  const p3=new T.Mesh(new T.PlaneGeometry(1.4,1),lm(2.5));p3.position.set(2,1,3.9);p3.rotation.y=Math.PI;es.add(p3);
+  const fl=new T.Mesh(new T.PlaneGeometry(8,8),new T.MeshBasicMaterial({color:0x3a2a20}));fl.rotation.x=-Math.PI/2;fl.position.y=-1.9;es.add(fl);
+  scene.environment=pm.fromScene(es,0.035).texture;}
+
+ /* --- procedural textures --- */
+ const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c};
+ const tex=(c,rx=1,ry=1,srgb=true)=>{const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=R.capabilities.getMaxAnisotropy();if(srgb)t.encoding=T.sRGBEncoding;return t};
+ const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
+ const brushed=cv(512,512,(g,w,h)=>{g.fillStyle='#7a7a7a';g.fillRect(0,0,w,h);for(let i=0;i<5000;i++){const x=rnd()*w,a=rnd()*.07;g.strokeStyle=rnd()>.5?`rgba(255,255,255,${a})`:`rgba(0,0,0,${a})`;g.lineWidth=rnd()*1.3+.2;g.beginPath();g.moveTo(x,0);g.lineTo(x+rnd()*2-1,h);g.stroke()}});
+ const steelR=tex(brushed,3,1,false);
+ const steelMap=tex(cv(512,512,(g,w,h)=>{g.drawImage(brushed,0,0);g.globalCompositeOperation='screen';g.fillStyle='rgba(200,203,207,.86)';g.fillRect(0,0,w,h)}),2,1);
+ const wood=cv(512,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#5a2410');gr.addColorStop(.5,'#6e2f16');gr.addColorStop(1,'#5c2611');g.fillStyle=gr;g.fillRect(0,0,w,h);
+  for(let i=0;i<180;i++){const x0=rnd()*w,amp=rnd()*14+2,fq=rnd()*.02+.004,a=rnd()*.22;g.strokeStyle=rnd()>.4?`rgba(40,12,4,${a})`:`rgba(150,70,35,${a*.7})`;g.lineWidth=rnd()*2.2+.4;g.beginPath();for(let y=0;y<=h;y+=8){const x=x0+Math.sin(y*fq+i)*amp;y?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}});
+ const woodMat=new T.MeshStandardMaterial({map:tex(wood,1,1),roughness:.42,metalness:0,envMapIntensity:.6});
+ const woodDark=new T.MeshStandardMaterial({map:tex(wood,1,1),color:0x9a8a80,roughness:.5,envMapIntensity:.4});
+ const tiles=cv(512,512,(g,w,h)=>{g.fillStyle='#d9c3ad';g.fillRect(0,0,w,h);const n=16,s=w/n;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=rnd();g.fillStyle=`hsl(${22+v*14},${30+v*20}%,${70+v*14}%)`;g.fillRect(i*s+1.5,j*s+1.5,s-3,s-3)}});
+ const tileMat=new T.MeshStandardMaterial({map:tex(tiles,2,1.2),roughness:.35,envMapIntensity:.7});
+ const floorC=cv(1024,1024,(g,w,h)=>{const n=4,s=w/n;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const v=rnd()*6;g.fillStyle=`hsl(30,32%,${74+v}%)`;g.fillRect(i*s,j*s,s,s);
+  for(let k=0;k<26;k++){g.strokeStyle=`rgba(${rnd()>.5?'150,110,85':'255,245,235'},${rnd()*.22})`;g.lineWidth=rnd()*3+.5;g.beginPath();let x=i*s+rnd()*s,y=j*s+rnd()*s;g.moveTo(x,y);for(let t=0;t<6;t++){x+=rnd()*60-30;y+=rnd()*60-30;g.lineTo(Math.min(i*s+s,Math.max(i*s,x)),Math.min(j*s+s,Math.max(j*s,y)))}g.stroke()}
+  g.strokeStyle='rgba(120,95,75,.55)';g.lineWidth=3;g.strokeRect(i*s+1,j*s+1,s-2,s-2)}});
+ const floorMat=new T.MeshPhysicalMaterial({map:tex(floorC,5,5),roughness:.28,clearcoat:.5,clearcoatRoughness:.2,envMapIntensity:.7});
+ const wallMat=new T.MeshStandardMaterial({color:0xefe2c6,roughness:.95});
+ const steel=new T.MeshStandardMaterial({color:0xe4e7ea,roughnessMap:steelR,roughness:.48,metalness:1,envMapIntensity:1.5});
+ const steelDark=new T.MeshStandardMaterial({color:0x8a8e92,metalness:.8,roughness:.4});
+ const liner=new T.MeshStandardMaterial({color:0xe9ebee,roughness:.45,envMapIntensity:.35});
+ const linerSide=new T.MeshStandardMaterial({color:0xd9dde1,roughness:.5,envMapIntensity:.35});
+ const gasket=new T.MeshStandardMaterial({color:0x9ea3a8,roughness:.8});
+ const glass=new T.MeshPhysicalMaterial({color:0xcfeee8,roughness:.05,metalness:0,transparent:true,opacity:.28,envMapIntensity:1.4,clearcoat:1,depthWrite:false});
+ const binMat=new T.MeshPhysicalMaterial({color:0xd8ecf2,roughness:.12,transparent:true,opacity:.32,envMapIntensity:1.2,clearcoat:1,depthWrite:false,side:T.DoubleSide});
+ const brass=new T.MeshStandardMaterial({color:0xb8913c,metalness:1,roughness:.3});
+ const porcelain=new T.MeshPhysicalMaterial({color:0xf4efe6,roughness:.2,clearcoat:1});
+ const frosted=new T.MeshPhysicalMaterial({color:0xd9dccf,roughness:.6,transparent:true,opacity:.85});
+ const blackM=new T.MeshStandardMaterial({color:0x151515,roughness:.6});
+
+ const box=(w,h,d,m,x,y,z,parent=scene,o={})=>{const me=new T.Mesh(new T.BoxGeometry(w,h,d),m);me.position.set(x,y,z);me.castShadow=o.cast!==false;me.receiveShadow=true;parent.add(me);return me};
+
+ /* --- room --- */
+ const floor=new T.Mesh(new T.PlaneGeometry(10,10),floorMat);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+ // back wall with a doorway left of the cabinet (like the real kitchen)
+ box(4.6,3,.04,wallMat,.7,1.5,-.38);box(1.7,3,.04,wallMat,-3.35,1.5,-.38);box(.9,.88,.04,wallMat,-2.05,2.56,-.38);
+ box(.04,3,4,wallMat,-4.2,1.5,1.6);
+ {const hall=new T.MeshStandardMaterial({color:0x9a9184,roughness:.9}),deep=new T.MeshStandardMaterial({color:0x2b2623,roughness:.9});
+  const trim=new T.MeshStandardMaterial({color:0xf3f0e8,roughness:.45,envMapIntensity:.6});
+  box(.04,2.12,1.6,hall,-2.5,1.06,-1.18,scene,{cast:false});box(.04,2.12,1.6,hall,-1.6,1.06,-1.18,scene,{cast:false});
+  box(.9,2.12,.04,hall,-2.05,1.06,-1.98,scene,{cast:false});box(.9,.04,1.6,hall,-2.05,2.12,-1.18,scene,{cast:false});
+  box(.5,1.95,.02,deep,-2.1,.975,-1.95,scene,{cast:false});
+  box(.07,2.19,.03,trim,-2.535,1.095,-.35);box(.07,2.19,.03,trim,-1.565,1.095,-.35);box(1.04,.07,.03,trim,-2.05,2.155,-.35);
+  const dg=new T.Group();dg.position.set(-2.48,0,-.4);dg.rotation.y=1.42;scene.add(dg);
+  box(.86,2.06,.04,trim,.43,1.03,0,dg);
+  for(const [y,h] of [[1.5,.8],[.55,.8]]){box(.6,h,.012,trim,.43,y,.026,dg,{cast:false});box(.6,h,.012,trim,.43,y,-.026,dg,{cast:false})}
+  const hk=new T.Mesh(new T.CylinderGeometry(.008,.008,.11,12),brass);hk.rotation.z=Math.PI/2;hk.position.set(.78,1.02,.04);dg.add(hk);
+  const hk2=hk.clone();hk2.position.z=-.04;dg.add(hk2)}
+ // curved open shelves on the left end of the cabinet
+ {const g=new T.Group();g.position.set(-.955,0,-.36);scene.add(g);
+  const q=new T.CylinderGeometry(.52,.52,.025,40,1,false,-Math.PI/2,Math.PI/2);
+  for(const y of [.06,.47,.88,1.29,1.7,2.12]){const m=new T.Mesh(q,woodMat);m.position.y=y;m.castShadow=m.receiveShadow=true;g.add(m)}
+  const post=new T.Mesh(new T.CylinderGeometry(.018,.018,2.14,12),woodMat);post.position.set(-.37,1.08,.37);post.castShadow=true;g.add(post);
+  const back=new T.Mesh(new T.CylinderGeometry(.04,.04,2.14,12),woodMat);back.position.set(-.5,1.08,.03);g.add(back);
+  const vase=new T.Mesh(new T.SphereGeometry(.06,20,14),new T.MeshPhysicalMaterial({color:0xbcd3e0,roughness:.1,transparent:true,opacity:.6,clearcoat:1}));vase.position.set(-.14,.95,.18);g.add(vase)}
+ // contact shadow under fridge
+ {const c=cv(128,128,(g,w,h)=>{const r=g.createRadialGradient(64,64,10,64,64,64);r.addColorStop(0,'rgba(0,0,0,.6)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h)});
+  const m=new T.Mesh(new T.PlaneGeometry(.95,.95),new T.MeshBasicMaterial({map:tex(c),transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(0,.002,.02);scene.add(m)}
+ // left tall cabinet (like the photo: frosted glass upper, wooden lower)
+ {const g=new T.Group();g.position.set(-.64,0,-.06);scene.add(g);
+  box(.62,2.2,.6,woodMat,0,1.1,0,g);
+  for(const [y,h,glassy] of [[.42,.8,false],[1.42,1.1,true]]){
+   box(.56,h,.025,woodMat,0,y,.31,g);
+   const inset=box(.44,h-.14,.012,glassy?frosted:woodDark,0,y,.326,g,{cast:false});
+   const kn=new T.Mesh(new T.CylinderGeometry(.012,.012,.07,16),porcelain);kn.position.set(.22,y+(glassy?-.38:.28),.34);g.add(kn);
+   const kb=new T.Mesh(new T.CylinderGeometry(.006,.006,.12,12),brass);kb.position.set(.22,y+(glassy?-.38:.28),.335);g.add(kb)}
+  box(.66,.06,.64,woodMat,0,2.23,.01,g)}
+ // cubby above fridge
+ {const g=new T.Group();g.position.set(0,1.98,-.06);scene.add(g);
+  box(.7,.03,.6,woodMat,0,0,0,g);box(.7,.03,.6,woodMat,0,.4,0,g);box(.03,.43,.6,woodMat,-.335,.2,0,g);box(.03,.43,.6,woodMat,.335,.2,0,g);
+  box(.66,.4,.02,woodDark,0,.2,-.28,g);box(.76,.07,.64,woodMat,0,.44,.01,g)}
+ // right counter + backsplash + shelf
+ {const g=new T.Group();g.position.set(.88,0,-.06);scene.add(g);
+  box(1.1,.86,.6,woodMat,0,.43,0,g);box(1.14,.04,.64,new T.MeshStandardMaterial({color:0x5b2b16,roughness:.3,map:tex(wood)}),0,.88,.01,g);
+  box(.5,.6,.02,woodDark,-.27,.43,.305,g);box(.5,.6,.02,steelDark,.28,.43,.305,g);
+  const bs=new T.Mesh(new T.PlaneGeometry(1.1,.62),tileMat);bs.position.set(0,1.21,-.295);g.add(bs);
+  box(1.1,.03,.32,woodMat,0,1.52,-.14,g);box(1.1,.6,.32,woodMat,0,1.84,-.14,g);
+  for(let i=0;i<3;i++){const can=new T.Mesh(new T.CylinderGeometry(.033,.033,.12,24),new T.MeshStandardMaterial({color:[0xd0161b,0xc8102e,0x3aa38a][i],metalness:.6,roughness:.3}));can.position.set(.3+i*.075,1.6,-.12);can.castShadow=true;g.add(can)}}
+ // cornice
+ box(4,.06,.08,woodMat,0,2.46,-.34);
+
+ /* --- fridge --- */
+ const W=.6,H=1.86,D=.62,fz=.31; // front z of body
+ const F=new T.Group();scene.add(F);
+ box(.012,H,D,steel,-W/2+.006,H/2,0,F);box(.012,H,D,steel,W/2-.006,H/2,0,F);
+ box(W,.012,D,steel,0,H-.006,0,F);box(W,H,.01,steelDark,0,H/2,-D/2+.005,F);
+ box(W-.02,.03,.02,blackM,0,.015,fz-.04,F);
+ // cavity
+ const cy0=.66,cy1=1.79,cx=.255,cz0=-.27,cz1=.29;
+ box(.012,cy1-cy0,cz1-cz0,linerSide,-cx,(cy0+cy1)/2,(cz0+cz1)/2,F,{cast:false});
+ box(.012,cy1-cy0,cz1-cz0,linerSide,cx,(cy0+cy1)/2,(cz0+cz1)/2,F,{cast:false});
+ box(cx*2,cy1-cy0,.012,liner,0,(cy0+cy1)/2,cz0,F,{cast:false});
+ box(cx*2,.012,cz1-cz0,liner,0,cy1,(cz0+cz1)/2,F,{cast:false});
+ box(cx*2,.012,cz1-cz0,liner,0,cy0,(cz0+cz1)/2,F,{cast:false});
+ // front frame
+ box(W,.05,.02,liner,0,cy1+.03,fz-.01,F);box(.03,cy1-cy0+.08,.02,liner,-W/2+.015,(cy0+cy1)/2,fz-.01,F);box(.03,cy1-cy0+.08,.02,liner,W/2-.015,(cy0+cy1)/2,fz-.01,F);box(W,.04,.02,liner,0,cy0-.02,fz-.01,F);
+ // control strip
+ {const c=cv(512,48,(g,w,h)=>{g.fillStyle='#dfe2e5';g.fillRect(0,0,w,h);g.fillStyle='#555';g.font='600 20px system-ui';g.fillText('°C',20,31);g.fillText('super',110,31);[0,1,2,3,4].forEach(i=>{g.fillStyle=i===3?'#f2a300':'#666';g.fillRect(200+i*34,20,22,8)});g.strokeStyle='#777';g.strokeRect(430,12,40,24)});
+  const m=new T.Mesh(new T.PlaneGeometry(.4,.038),new T.MeshStandardMaterial({map:tex(c),roughness:.4}));m.position.set(0,cy1+.03,fz+.001);F.add(m)}
+ // led strip
+ const led=new T.Mesh(new T.BoxGeometry(.18,.008,.02),new T.MeshBasicMaterial({color:0xffffff}));led.position.set(0,cy1-.012,.2);F.add(led);
+ const inLight=new T.PointLight(0xf2f7ff,0,1.6,1.6);inLight.position.set(0,cy1-.06,.12);F.add(inLight);
+ const inLight2=new T.PointLight(0xf2f7ff,0,1.4,1.6);inLight2.position.set(0,1.05,.25);F.add(inLight2);
+ // shelves
+ const SH={s4:.92,s3:1.14,s2:1.36,s1:1.57};
+ for(const y of Object.values(SH)){
+  const gl=new T.Mesh(new T.BoxGeometry(cx*2-.01,.008,.46),glass);gl.position.set(0,y,-.03);gl.renderOrder=2;F.add(gl);
+  box(cx*2-.01,.016,.016,new T.MeshStandardMaterial({color:0xf2f4f6,roughness:.3}),0,y,.205,F,{cast:false})}
+ // crisper drawer (slides)
+ const CR=new T.Group();CR.position.set(0,0,0);F.add(CR);
+ {const bm=binMat;const w=cx*2-.02,h=.2,d=.5,y0=.675,zc=0;
+  const add=(gw,gh,gd,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(gw,gh,gd),bm);m.position.set(x,y,z);m.renderOrder=3;m.userData.hit='drawer';CR.add(m);return m};
+  add(w,.006,d,0,y0,zc);add(.006,h,d,-w/2,y0+h/2,zc);add(.006,h,d,w/2,y0+h/2,zc);add(w,h,.006,0,y0+h/2,zc-d/2);
+  const front=new T.Mesh(new T.BoxGeometry(w,h,.012),new T.MeshPhysicalMaterial({color:0xe4f1f4,roughness:.15,transparent:true,opacity:.5,clearcoat:1,depthWrite:false}));front.position.set(0,y0+h/2,zc+d/2);front.renderOrder=3;front.userData.hit='drawer';CR.add(front);
+  const hb=new T.Mesh(new T.BoxGeometry(.16,.02,.02),new T.MeshStandardMaterial({color:0xcfd8dc,roughness:.3}));hb.position.set(0,y0+h-.02,zc+d/2+.012);hb.userData.hit='drawer';CR.add(hb)}
+ // freezer drawer front
+ const frz=box(W,.6,.05,steel,0,.33,fz+.025,F);
+ box(.4,.012,.02,steelDark,0,.62,fz+.04,F,{cast:false});
+ // door
+ const DG=new T.Group();DG.position.set(W/2,(cy0-.04+H)/2+.0,fz+.032);F.add(DG);
+ const dh=H-(cy0-.04)-.006;
+ const dOut=box(W,dh,.05,steel,-W/2,0,0,DG);dOut.userData.hit='door';
+ const edgeHit=new T.Mesh(new T.BoxGeometry(.1,dh,.16),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}));edgeHit.position.set(-W+.02,0,0);edgeHit.userData.hit='edge';DG.add(edgeHit);
+ box(.008,dh*.6,.012,steelDark,-W+.004,0,.0,DG,{cast:false});
+ box(W-.03,dh-.03,.008,gasket,-W/2,0,-.029,DG,{cast:false}).userData.hit='door';
+ box(W-.07,dh-.07,.01,liner,-W/2,0,-.034,DG,{cast:false}).userData.hit='door';
+ const BIN={d1:.38,d2:.06,d3:-.27};
+ for(const y of Object.values(BIN)){
+  const g=new T.Group();g.position.set(-W/2,y,-.04);DG.add(g);
+  const bw=W-.1,bd=.1;
+  const a=(w,h,d,x,yy,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),binMat);m.position.set(x,yy,z);m.renderOrder=3;m.userData.hit='door';g.add(m)};
+  a(bw,.006,bd,0,0,-bd/2);a(bw,.08,.006,0,.04,-bd);a(.006,.08,bd,-bw/2,.04,-bd/2);a(.006,.08,bd,bw/2,.04,-bd/2)}
+ // magnets & note on the door front
+ const front=(c,w,h,x,y,rot=0)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:tex(c),roughness:.35,envMapIntensity:.5}));m.position.set(x,y,.0261);m.rotation.z=rot;m.userData.hit='door';DG.add(m);return m};
+ front(cv(160,220,(g,w,h)=>{g.fillStyle='#111';g.fillRect(0,0,w,h);g.fillStyle='#fff';g.fillRect(12,12,w-24,36);g.fillRect(12,h-40,w-24,26);const gr=g.createLinearGradient(0,60,w,h-50);gr.addColorStop(0,'#8ea3aa');gr.addColorStop(.6,'#5d6b58');gr.addColorStop(1,'#3d3a33');g.fillStyle=gr;g.fillRect(12,56,w-24,h-104)}),.065,.09,-W+.12,.38);
+ const strip=(cols)=>cv(120,320,(g,w,h)=>{g.fillStyle='#fbfbf6';g.fillRect(0,0,w,h);cols.forEach((c,i)=>{const gr=g.createLinearGradient(0,10+i*80,w,80+i*80);gr.addColorStop(0,c[0]);gr.addColorStop(1,c[1]);g.fillStyle=gr;g.fillRect(8,8+i*82,w-16,74)})});
+ front(strip([['#d24b2e','#2f3b5c'],['#4a5d7a','#c9573f'],['#2c2f3a','#d9a07a']]),.05,.135,-W+.2,.34,.01);
+ front(strip([['#3a4256','#b8c4d6'],['#c13b3b','#2a3550'],['#27324a','#e0b48e']]),.05,.135,-W+.265,.34,-.01);
+ const noteC=document.createElement('canvas');noteC.width=512;noteC.height=512;const noteT=tex(noteC);
+ const note=new T.Mesh(new T.PlaneGeometry(.25,.25),new T.MeshStandardMaterial({map:noteT,roughness:.9}));note.position.set(-.21,.2,.027);note.rotation.z=.05;note.userData.hit='door';DG.add(note);
+ const pin=new T.Mesh(new T.SphereGeometry(.009,20,12),new T.MeshPhysicalMaterial({color:0xe03a2b,roughness:.25,clearcoat:1}));pin.position.set(-.21,.318,.033);DG.add(pin);
+ function drawNote(){const g=noteC.getContext('2d'),w=512;g.fillStyle='#ffe66d';g.fillRect(0,0,w,w);g.fillStyle='rgba(0,0,0,.04)';g.fillRect(0,w-30,w,30);g.fillStyle='#3a2f00';
+  const s=soonList(),n=items.length;g.font='700 46px -apple-system,system-ui,sans-serif';
+  const t=!loaded?'Betöltés…':s.length?'Lejár hamarosan':n?'Minden friss':'Üres a hűtő';g.fillText(t,34,96);
+  g.font='500 34px -apple-system,system-ui,sans-serif';
+  if(s.length){s.slice(0,6).forEach((i,k)=>{const y=160+k*52;let nm=i.name;while(g.measureText(nm).width>270&&nm.length>3)nm=nm.slice(0,-2);if(nm!==i.name)nm+='…';g.fillText(nm,34,y);g.font='700 32px -apple-system,system-ui,sans-serif';const r=leftTxt(left(i));g.fillText(r,w-34-g.measureText(r).width,y);g.font='500 34px -apple-system,system-ui,sans-serif'})}
+  else{g.fillText(n?'Semmi nem jár le':'Nyisd ki, és rakd be,',34,170);g.fillText(n?'2 napon belül.':'ami bent van.',34,220)}
+  g.font='600 30px -apple-system,system-ui,sans-serif';g.fillStyle='rgba(58,47,0,.7)';g.fillText(n+' dolog van bent',34,w-56);noteT.needsUpdate=true}
+
+ /* --- lights --- */
+ scene.add(new T.HemisphereLight(0xfff1dd,0x3a2618,.35));
+ const sun=new T.DirectionalLight(0xfff0dc,1.5);sun.position.set(-2.2,3.2,2.6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+ Object.assign(sun.shadow.camera,{left:-1.6,right:1.6,top:2.6,bottom:-.4,near:.5,far:8});sun.shadow.bias=-.0006;sun.shadow.normalBias=.02;scene.add(sun);
+ const fill=new T.PointLight(0xffe6c8,.5,6,2);fill.position.set(1.2,2.2,2);scene.add(fill);
+
+ /* --- items --- */
+ const itemsG=new T.Group(),crG=new T.Group(),doorG=new T.Group();F.add(itemsG);CR.add(crG);DG.add(doorG);
+ const geoC={};const G=(k,f)=>geoC[k]||(geoC[k]=f());
+ const kind=n=>{n=n.toLowerCase();
+  if(/tej|kakaó|kakao|joghurt|tejföl|kefir|juice|lé\b|tejszín|zabital/.test(n))return 'carton';
+  if(/sör|monster|energia|red ?bull|cola|kóla|üdítő|udito|can|doboz/.test(n))return 'can';
+  if(/bor|víz|viz|szörp|olaj|ital|bottle|üveg/.test(n))return 'bottle';
+  if(/uborka|befőtt|lekvár|szósz|mustár|majonéz|ketchup|pesto|savanyú|méz|krém|paszta|ajvár|olajbogyó/.test(n))return 'jar';
+  if(/maradék|kaja|leves|főzelék|lecsó|rizs|tészta|pörkölt|gulyás|saláta|ebéd|vacsora|csirke|hús|doboz/.test(n))return 'tub';
+  if(/paradicsom|alma|citrom|narancs|répa|paprika|hagyma|zöldség|gyümölcs|uborka|banán|körte|szőlő|avokádó|lime|tojás/.test(n))return 'fruit';
+  if(/sajt|vaj|sonka|felvágott|szalámi|kolbász|virsli|túró|margarin|bacon/.test(n))return 'block';
+  return ['carton','jar','tub','block'][[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%4]};
+ const fruitCol=n=>{n=n.toLowerCase();return /paradicsom|alma|paprika/.test(n)?0xd42a1e:/citrom|banán/.test(n)?0xf2c718:/narancs|répa/.test(n)?0xf07a12:/tojás|hagyma/.test(n)?0xe9dcc4:/avokádó|lime|körte|uborka|szőlő/.test(n)?0x6a9a2c:0xc23b22};
+ const mat=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({color:c,roughness:.45,clearcoat:.4,envMapIntensity:.45},o));
+ function makeItem(it){
+  const g=new T.Group(),k=kind(it.name),oc=new T.Color(colorOf(it.owner));let h;
+  if(k==='carton'){h=.17;const b=new T.Mesh(G('ct',()=>new T.BoxGeometry(.065,.15,.065)),mat(0xf6f6f2,{roughness:.6}));b.position.y=.075;g.add(b);
+   const band=new T.Mesh(G('ctb',()=>new T.BoxGeometry(.067,.05,.067)),mat(oc));band.position.y=.07;g.add(band);
+   const top=new T.Mesh(G('ctt',()=>new T.CylinderGeometry(.0001,.046,.02,4,1)),mat(0xf6f6f2,{roughness:.6}));top.rotation.y=Math.PI/4;top.position.y=.16;g.add(top);
+   const cap=new T.Mesh(G('ctc',()=>new T.CylinderGeometry(.01,.01,.012,16)),mat(oc));cap.position.set(0,.16,.012);g.add(cap)}
+  else if(k==='can'){h=.125;const b=new T.Mesh(G('cn',()=>new T.CylinderGeometry(.033,.033,.12,28)),mat(oc,{metalness:.7,roughness:.28}));b.position.y=.06;g.add(b);
+   const t=new T.Mesh(G('cnt',()=>new T.CylinderGeometry(.029,.033,.008,28)),mat(0xd8d8d8,{metalness:1,roughness:.25}));t.position.y=.124;g.add(t)}
+  else if(k==='bottle'){h=.2;const gm=mat(0x5a8a52,{transparent:true,opacity:.72,roughness:.08,clearcoat:1});
+   const b=new T.Mesh(G('bt',()=>new T.CylinderGeometry(.032,.032,.13,24)),gm);b.position.y=.065;g.add(b);
+   const s=new T.Mesh(G('bts',()=>new T.CylinderGeometry(.013,.032,.04,24)),gm);s.position.y=.15;g.add(s);
+   const nk=new T.Mesh(G('btn',()=>new T.CylinderGeometry(.013,.013,.025,16)),gm);nk.position.y=.18;g.add(nk);
+   const c=new T.Mesh(G('btc',()=>new T.CylinderGeometry(.015,.015,.014,16)),mat(oc));c.position.y=.197;g.add(c);
+   const l=new T.Mesh(G('btl',()=>new T.CylinderGeometry(.0325,.0325,.05,24,1,true)),mat(0xf3efe4));l.position.y=.065;g.add(l)}
+  else if(k==='jar'){h=.12;const gm=mat(0xe8f0e4,{transparent:true,opacity:.45,roughness:.05,clearcoat:1});
+   const fillc=new T.Mesh(G('jf',()=>new T.CylinderGeometry(.036,.036,.08,24)),mat([0x6f7d2b,0xb3361f,0xd4a017,0x7a3b1d][it.name.length%4],{roughness:.6}));fillc.position.y=.045;g.add(fillc);
+   const b=new T.Mesh(G('jb',()=>new T.CylinderGeometry(.04,.04,.1,24)),gm);b.position.y=.05;g.add(b);
+   const lid=new T.Mesh(G('jl',()=>new T.CylinderGeometry(.038,.038,.02,24)),mat(oc,{metalness:.5,roughness:.3}));lid.position.y=.11;g.add(lid)}
+  else if(k==='tub'){h=.08;const b=new T.Mesh(G('tb',()=>new T.BoxGeometry(.14,.06,.1)),mat(0xf2f2f2,{transparent:true,opacity:.6,roughness:.2}));b.position.y=.03;g.add(b);
+   const fl=new T.Mesh(G('tbf',()=>new T.BoxGeometry(.13,.04,.09)),mat(0xc0702a,{roughness:.8}));fl.position.y=.022;g.add(fl);
+   const lid=new T.Mesh(G('tbl',()=>new T.BoxGeometry(.148,.014,.108)),mat(oc));lid.position.y=.067;g.add(lid)}
+  else if(k==='fruit'){h=.07;const c=fruitCol(it.name);for(let i=0;i<3;i++){const s=new T.Mesh(G('fr',()=>new T.SphereGeometry(.03,24,16)),mat(c,{roughness:.35,clearcoat:.8}));s.scale.y=.92;s.position.set((i-1)*.045,.028,(i%2)*.02);g.add(s)}
+   const tag=new T.Mesh(G('frt',()=>new T.BoxGeometry(.03,.012,.004)),mat(oc));tag.position.set(0,.06,.03);g.add(tag)}
+  else{h=.05;const b=new T.Mesh(G('bk',()=>new T.BoxGeometry(.12,.04,.08)),mat(0xf1d27a,{roughness:.5}));b.position.y=.02;g.add(b);
+   const w=new T.Mesh(G('bkw',()=>new T.BoxGeometry(.122,.042,.03)),mat(oc));w.position.y=.02;g.add(w)}
+  g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.userData.id=it.id;m.renderOrder=1}});
+  g.userData.h=h;g.userData.w={carton:.075,can:.075,bottle:.075,jar:.09,tub:.16,fruit:.15,block:.13}[k];
+  return g}
+ const meshes=new Map();
+ function layout(list,x0,x1,zFront,zBack,place){
+  let x=x0,z=zFront,row=0;
+  for(const it of list){const m=makeItem(it);const w=m.userData.w;
+   if(x+w>x1&&x>x0){row++;x=x0;z=Math.max(zBack,zFront-row*.13)}
+   m.position.set(x+w/2,0,z);place(m);x+=w+.01;meshes.set(it.id,m)}}
+ function sync(){
+  for(const g of [itemsG,crG,doorG])while(g.children.length)g.remove(g.children[0]);
+  meshes.clear();
+  for(const z of ['s1','s2','s3','s4'])layout(inZone(z),-cx+.02,cx-.02,.1,-.2,m=>{m.position.y=SH[z]+.004;itemsG.add(m)});
+  layout(inZone('cr'),-cx+.03,cx-.03,.12,-.16,m=>{m.position.y=.68;crG.add(m)});
+  for(const z of ['d1','d2','d3'])layout(inZone(z),-W+.06,-.06,-.09,-.09,m=>{m.position.y=BIN[z]+.004;m.position.z=-.04-.05;doorG.add(m)});
+  drawNote();buildLabels();kick()}
+
+ /* --- labels overlay --- */
+ const LB=$('labels');let labelEls=[];
+ const zoneAnchor={s1:[cx-.03,SH.s1+.03,.17,F],s2:[cx-.03,SH.s2+.03,.17,F],s3:[cx-.03,SH.s3+.03,.17,F],s4:[cx-.03,SH.s4+.03,.17,F],cr:[cx-.05,.82,.26,CR],d1:[-.08,BIN.d1+.06,-.14,DG],d2:[-.08,BIN.d2+.06,-.14,DG],d3:[-.08,BIN.d3+.06,-.14,DG]};
+ const zoneView={s1:'shelves',s2:'shelves',s3:'shelves',s4:'shelves',cr:'drawer',d1:'door',d2:'door',d3:'door'};
+ function buildLabels(){
+  LB.innerHTML='';labelEls=[];
+  for(const it of items){const m=meshes.get(it.id);if(!m)continue;const n=left(it);
+   const el=document.createElement('button');el.className='lb '+lvl(n);el.dataset.id=it.id;
+   el.innerHTML=`${av(it.owner)}<span>${esc(it.name.length>18?it.name.slice(0,17)+'…':it.name)}</span>${n!=null?`<span class="d">${short(n)}</span>`:''}`;
+   const k=inZone(it.zone).findIndex(x=>x.id===it.id);LB.appendChild(el);labelEls.push({el,obj:m,off:m.userData.h+.018,zone:it.zone,dy:k%2?-26:0})}
+  for(const z in zoneAnchor){const [x,y,zz,par]=zoneAnchor[z];
+   const o=new T.Object3D();o.position.set(x,y,zz);par.add(o);
+   const el=document.createElement('button');el.className='lb add';el.dataset.add=z;el.setAttribute('aria-label','Új: '+Z[z]);el.textContent='+';LB.appendChild(el);labelEls.push({el,obj:o,off:0,zone:z,anchor:true})}
+  for(const [txt,go,par,pos,views] of [['Ajtó ›','door',DG,[-W/2,-.05,-.12],['shelves','drawer']],['Fiók ⌄','drawer',CR,[0,.79,.3],['shelves']],['Betolás','shelves',CR,[0,.79,.3],['drawer']],['‹ Polcok','shelves',F,[.2,1.25,.25],['door']],['Becsukás','closed',DG,[-W,.42,.03],['shelves']]]){
+   const o=new T.Object3D();o.position.set(...pos);par.add(o);
+   const el=document.createElement('button');el.className='lb hint';el.dataset.go=go;el.innerHTML='<span class="pulse"></span>'+txt;LB.appendChild(el);labelEls.push({el,obj:o,off:0,views})}
+ }
+ const v3=new T.Vector3();
+ function placeLabels(){
+  const w=R.domElement.clientWidth,h=R.domElement.clientHeight;const show=k=>view===zoneView[k]||(view==='shelves'&&k==='cr'&&false);
+  for(const L of labelEls){
+   const vis=(L.views?L.views.includes(view):show(L.zone))&&doorAmt>.85;
+   if(!vis){L.el.classList.add('off');continue}
+   L.obj.getWorldPosition(v3);v3.y+=L.off;v3.project(cam);
+   if(v3.z>1){L.el.classList.add('off');continue}
+   let x=(v3.x*.5+.5)*w,y=(-v3.y*.5+.5)*h;if(L.views)x=Math.min(w-66,Math.max(66,x));
+   L.el.classList.remove('off');L.el.style.transform=`translate(${x}px,${y+(L.dy||0)}px) translate(-50%,${L.views?'-50%':'-100%'})`}
+  }
+
+ /* --- views & animation --- */
+ const VIEWS={
+  closed:{t:[0,1.08,.3],dir:[.05,.06,1],W:1.05,H:2.15,door:0,drawer:0,light:0},
+  shelves:{t:[0,1.27,0],dir:[0,.08,1],W:.72,H:1.5,door:1,drawer:0,light:1},
+  door:{t:null,dir:null,W:.7,H:1.45,door:1,drawer:0,light:1},
+  drawer:{t:[0,.8,.4],dir:[0,.8,.8],W:.72,H:.6,door:1,drawer:1,light:1}};
+ let doorAmt=0,drawerAmt=0,lightAmt=0,yaw=0,pitch=0;
+ const camPos=new T.Vector3(0,1.2,4),camTgt=new T.Vector3(0,1.08,0),wantPos=new T.Vector3(),wantTgt=new T.Vector3();
+ const OPEN=Math.PI*.58;
+ function viewGoal(){
+  const V=VIEWS[view];let t,dir;
+  if(view==='door'){
+   const a=OPEN;const hx=W/2,hz=fz+.032;
+   const cxl=-W/2,czl=-.08; // door inner centre in local
+   t=new T.Vector3(hx+cxl*Math.cos(a)+czl*Math.sin(a),(cy0-.04+H)/2+.02,hz-cxl*Math.sin(a)+czl*Math.cos(a));
+   const n=new T.Vector3(-Math.sin(a),0,-Math.cos(a));dir=n.multiplyScalar(1).add(new T.Vector3(0,.1,.45)).normalize()}
+  else{t=new T.Vector3(...V.t);dir=new T.Vector3(...V.dir).normalize()}
+  const look=view==='closed';
+  if(!look){dir.applyAxisAngle(new T.Vector3(0,1,0),yaw);const right=new T.Vector3().crossVectors(dir,new T.Vector3(0,1,0)).normalize();dir.applyAxisAngle(right,pitch)}
+  const asp=R.domElement.clientWidth/Math.max(1,R.domElement.clientHeight);
+  const vf=T.MathUtils.degToRad(cam.fov),hf=2*Math.atan(Math.tan(vf/2)*asp);
+  const topPad=1.35,d=Math.max(V.H*topPad/(2*Math.tan(vf/2)),V.W*1.08/(2*Math.tan(hf/2)));
+  wantTgt.copy(t);wantPos.copy(t).addScaledVector(dir,d);
+  if(look){const v=t.clone().sub(wantPos);v.applyAxisAngle(new T.Vector3(0,1,0),-yaw);const r=new T.Vector3().crossVectors(v,new T.Vector3(0,1,0)).normalize();v.applyAxisAngle(r,-pitch*.6);wantTgt.copy(wantPos).add(v)}}
+ let running=false,last=0,idle=0;
+ function kick(){idle=0;if(!running){running=true;last=performance.now();requestAnimationFrame(loop)}}
+ const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const V=VIEWS[view];viewGoal();
+  const k=reduce?1:1-Math.exp(-dt*4.2),kd=reduce?1:1-Math.exp(-dt*3.4);
+  const ease=(a,b,kk)=>a+(b-a)*kk;
+  // open the door before moving in; close the drawer before closing the door
+  const wantDoor=V.door,wantDrawer=(V.door>0.5)?V.drawer:0;
+  if(wantDoor<doorAmt&&drawerAmt>.02)drawerAmt=ease(drawerAmt,0,kd*1.6);else{doorAmt=ease(doorAmt,wantDoor,kd);drawerAmt=ease(drawerAmt,doorAmt>.7?wantDrawer:0,kd)}
+  lightAmt=ease(lightAmt,doorAmt>.05?1:0,k*1.5);
+  camPos.lerp(wantPos,k);camTgt.lerp(wantTgt,k);
+  const s=doorAmt;const sm=s*s*(3-2*s);
+  DG.rotation.y=sm*OPEN;
+  CR.position.z=drawerAmt*.3;
+  inLight.intensity=lightAmt*.55;inLight2.intensity=lightAmt*.3;led.material.color.setScalar(.3+lightAmt*.7);
+  cam.position.copy(camPos);cam.lookAt(camTgt);
+  R.render(scene,cam);placeLabels();
+  const moving=camPos.distanceTo(wantPos)>.0008||Math.abs(doorAmt-wantDoor)>.001||Math.abs(drawerAmt-wantDrawer*(doorAmt>.7?1:0))>.001||dragging;
+  if(!moving)idle++;else idle=0;
+  if(idle<4)requestAnimationFrame(loop);else running=false}
+ function resize(){const w=stage.clientWidth,h=stage.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();kick()}
+ new ResizeObserver(resize).observe(stage);resize();
+ viewGoal();camPos.copy(wantPos).add(new T.Vector3(.4,.25,1.2));camTgt.copy(wantTgt);
+
+ /* --- pointer: orbit, swipe, tap --- */
+ let px=0,py=0,sx=0,sy=0,st=0,y0=0,p0=0;
+ const ray=new T.Raycaster(),nd=new T.Vector2();
+ stage.addEventListener('pointerdown',e=>{dragging=true;px=sx=e.clientX;py=sy=e.clientY;st=performance.now();y0=yaw;p0=pitch;stage.setPointerCapture(e.pointerId);kick()});
+ stage.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-sx,dy=e.clientY-sy;
+  const ym=view==='closed'?.6:.55;yaw=T.MathUtils.clamp(y0-dx*.004,-ym,ym);pitch=T.MathUtils.clamp(p0+dy*.003,-.3,.25);kick()});
+ const end=e=>{if(!dragging)return;dragging=false;const dx=e.clientX-sx,dy=e.clientY-sy,dt=performance.now()-st;
+  if(Math.hypot(dx,dy)<7){yaw=y0;pitch=p0;tap(e)}
+  else if(dt<350&&Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5){const order=['shelves','door'];
+   if(view==='shelves'&&dx<0)setView('door');else if(view==='door'&&dx>0)setView('shelves');else if(view==='closed'&&dx<0)setView('shelves')}
+  kick()};
+ stage.addEventListener('pointerup',end);stage.addEventListener('pointercancel',end);
+ const inside=(o,g)=>{for(;o;o=o.parent)if(o===g)return true;return false};
+ function tap(e){const r=R.domElement.getBoundingClientRect();nd.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(nd,cam);
+  const hits=ray.intersectObjects(scene.children,true);
+  for(const h of hits){const u=h.object.userData;
+   if(u.id&&doorAmt>.8)return itemSheet(u.id);
+   if(u.hit==='edge')return setView(view==='closed'?'shelves':'closed');
+   if(u.hit==='door')return setView(view==='closed'?'shelves':view==='door'?'shelves':'door');
+   if(u.hit==='drawer'&&doorAmt>.8)return setView(view==='drawer'?'shelves':'drawer');
+   if(h.object.material&&!h.object.material.transparent){if((view==='door'||view==='drawer')&&inside(h.object,F)&&!inside(h.object,DG))return setView('shelves');break}}
+  if(view==='closed')setView('shelves')}
+ return {sync,kick}
+}
+function setView(v){view=v;yawReset();renderChrome();S&&S.kick()}
+let yawReset=()=>{};
+for(const b of $('dock').children)b.onclick=()=>{showList(false);setView(b.dataset.v)};
+document.addEventListener('keydown',e=>{if(sheetOpen()){if(e.key==='Escape')closeSheet();return}
+ const order=['closed','shelves','door','drawer'];const i=order.indexOf(view);
+ if(e.key==='ArrowRight')setView(order[Math.min(3,i+1)]);if(e.key==='ArrowLeft')setView(order[Math.max(0,i-1)])});
+
+renderChrome();
+try{S=initScene();yawReset=()=>{};$('load').hidden=true;S.sync()}
+catch(err){$('load').hidden=true;$('list').hidden=false;$('list').dataset.only='1';$('dock').hidden=true;$('listBtn').hidden=true;renderList();}
+
+/* ================= data ================= */
+const timer=setTimeout(()=>{if(!loaded){loaded=true;showBanner('A közös hűtő most nem töltődik be. Próbáld újra később.');changed()}},10000);
+function showBanner(t){$('banner').textContent=t;$('banner').hidden=false}
+(async()=>{
+ try{db=await window.hutoDB}catch(e){db=null}
+ if(!db){clearTimeout(timer);loaded=true;showBanner('Nincs beállítva a közös tárolás, ezért amit beírsz, csak ezen a képernyőn marad meg.');changed();return}
+ db.collection('members').onSnapshot(s=>{members=s.docs.map(d=>d.data()).filter(Boolean);changed()},()=>{});
+ db.collection('items').onSnapshot(s=>{clearTimeout(timer);loaded=true;$('banner').hidden=true;items=s.docs.map(d=>({id:d.id,...d.data()}));changed();if(!me&&view!=='closed'&&!sheetOpen())whoSheet()},
+  err=>{clearTimeout(timer);loaded=true;showBanner(err&&err.code==='permission_denied'?'Nincs jogod szerkeszteni ezt a hűtőt. Kérd meg, aki megosztotta, hogy adjon hozzáférést.':'A közös hűtő most nem töltődik be.');changed()});
+})();
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "Hűtő",
+  "short_name": "Hűtő",
+  "description": "Közös hűtő a lakótársakkal: mi van bent, kié és mikor jár le.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2a1a12",
+  "theme_color": "#2a1a12",
+  "lang": "hu",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
