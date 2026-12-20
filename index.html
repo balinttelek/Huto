@@ -77,8 +77,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .sheet h3{margin:4px 0 4px;font-size:22px;line-height:1.15}
 .meta{color:var(--sub);font-size:14px;margin:0 0 14px}
 .f{display:block;margin:14px 0 0}.f>span{display:block;font-size:13px;color:var(--sub);margin:0 0 6px;font-weight:500}
-input[type=text],select{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--fill);border:0;border-radius:12px;padding:12px 14px;min-height:46px;appearance:none;-webkit-appearance:none}
+input[type=text],input[type=date],select{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--fill);border:0;border-radius:12px;padding:12px 14px;min-height:46px;appearance:none;-webkit-appearance:none}
 select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(-45deg,transparent 50%,var(--sub) 50%);background-position:calc(100% - 20px) 52%,calc(100% - 14px) 52%;background-size:6px 6px;background-repeat:no-repeat}
+input[type=date]{appearance:auto;-webkit-appearance:auto;display:block}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{background:var(--fill);border-radius:999px;padding:8px 14px;font-size:15px;min-height:40px}
 .chips button.on{background:var(--blue);color:#fff}
@@ -88,6 +89,20 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),li
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .who{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
 .who button{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:999px;padding:6px 14px 6px 6px;min-height:44px;font-weight:600}
+.who button.on{background:var(--blue);color:#fff}
+.sheet h3.nmh{padding-right:64px;overflow-wrap:anywhere}
+.pen{width:36px;height:36px;border-radius:50%;background:var(--fill);color:var(--blue);display:inline-grid;place-items:center;vertical-align:middle;margin-left:10px}
+.mpick{width:100%;display:flex;align-items:center;gap:10px;background:var(--fill);border-radius:12px;padding:8px 14px;min-height:50px;text-align:left;font-size:17px}
+.mpick .me{font-size:22px;line-height:1}.mpick .mt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mpick .mh{font-size:13px;color:var(--sub);flex:none}
+.mgrid{margin-top:8px}.mgrid h4{flex-basis:100%;margin:10px 2px 0;font-size:12px;color:var(--sub);font-weight:600}
+.dtrow{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:10px;padding:2px;margin:0 0 4px}
+.seg button{min-height:36px;border-radius:8px;font-weight:600;font-size:14px;color:var(--sub)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.row .n .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .n .sb{display:block;font-size:12px;line-height:1.35;color:var(--sub);white-space:normal;overflow-wrap:anywhere}
+.row.plain{cursor:default}.row.empty{color:var(--sub);font-size:14px}
+.note{margin:10px 4px 0;font-size:13px;color:var(--sub)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);transform:translate(-50%,calc(100% + 140px));opacity:0;pointer-events:none;z-index:30;background:rgba(30,30,32,.92);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:14px;font-size:15px;transition:transform .3s,opacity .3s;max-width:calc(100% - 32px)}
 .toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .toast button{color:#64d2ff;font-weight:600;min-height:36px;padding:0 6px}
@@ -119,8 +134,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),li
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=10"></script>
-<script src="store.js?v=10"></script>
+<script src="config.js?v=11"></script>
+<script src="store.js?v=11"></script>
 <script>
 {
 /* ================= data & helpers ================= */
@@ -129,7 +144,8 @@ const COLORS=['#007aff','#ff9500','#34c759','#af52de','#ff2d55','#5ac8fa','#a284
 const EXP=[['Ma',0],['Holnap',1],['3 nap',3],['1 hét',7],['2 hét',14],['1 hónap',30],['Nincs',null]];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let items=[],members=[],db=null,me='',loaded=false,lastDel=null,toastT;
+let items=[],members=[],logRows=[],logErr=false,listMode='list',db=null,me='',loaded=false,lastDel=null,toastT;
+const LOG_DAYS=14;
 try{me=localStorage.getItem('hutoName')||''}catch(e){}
 const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const dayStr=n=>{const d=today();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -158,8 +174,23 @@ function renderChrome(){
  for(const b of $('dock').children)b.classList.toggle('on',b.dataset.v===view);
  if(!$('list').hidden)renderList();
 }
+const pad2=n=>String(n).padStart(2,'0');
+function fmtT(ts){if(!ts)return 'ismeretlen időpont';const d=new Date(ts),dd=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-today())/864e5);
+ return (dd===0?'ma':dd===-1?'tegnap':fmt(d))+' '+pad2(d.getHours())+':'+pad2(d.getMinutes())}
+function renderLog(){
+ const cut=Date.now()-LOG_DAYS*864e5;
+ const ins=[...items].sort((a,b)=>(b.addedAt||0)-(a.addedAt||0));
+ const outs=logRows.filter(r=>r.removedAt>=cut).sort((a,b)=>b.removedAt-a.removedAt);
+ const inH=ins.map(i=>{const who=i.addedBy||i.owner||'valaki';
+  return `<button class="row" data-id="${esc(i.id)}">${av(who)}<span class="n"><span class="nm">${esc(i.name)}</span><span class="sb">${esc(who)} rakta be · ${fmtT(i.addedAt)}${i.owner&&i.owner!==who?' · kié: '+esc(i.owner):''}</span></span><span class="d">${esc(Z[i.zone]||'')}</span></button>`}).join('');
+ const outH=outs.map(r=>{const who=r.removedBy||'valaki',by=r.addedBy||r.owner||'valaki';
+  return `<div class="row plain">${av(who)}<span class="n"><span class="nm">${esc(r.name)}</span><span class="sb">${esc(who)} vette ki · ${fmtT(r.removedAt)}<br>betette: ${esc(by)}${r.addedAt?', '+fmtT(r.addedAt):''}</span></span><span class="d ${r.reason==='kidobva'?'bad':''}">${esc(r.reason||'')}</span></div>`}).join('');
+ return `<h2>Betett dolgok · ${ins.length}</h2><div class="grp">${inH||'<div class="row empty">Most nincs bent semmi.</div>'}</div>
+ <h2>Kivett dolgok · elmúlt ${LOG_DAYS} nap · ${outs.length}</h2><div class="grp">${outH||'<div class="row empty">Az elmúlt két hétben nem vettek ki semmit.</div>'}</div>
+ <p class="note">${logErr?'A kivett dolgok naplója még nincs bekapcsolva az adatbázisban. Futtasd le egyszer a supabase-update-2.sql fájlt a Supabase SQL Editorában.':'A kivett dolgok '+LOG_DAYS+' nap után automatikusan törlődnek. A betettek addig látszanak, amíg bent vannak a hűtőben.'}</p>`}
 function renderList(){
- $('list').innerHTML=Object.keys(Z).map(z=>`<h2>${Z[z]}</h2><div class="grp">${inZone(z).map(i=>{const n=left(i);return `<button class="row" data-id="${esc(i.id)}">${av(i.owner)}<span class="n">${esc(i.name)}</span><span class="d ${lvl(n)}">${n==null?'':leftTxt(n)}</span></button>`}).join('')}<button class="row addr" data-add="${z}">+ Hozzáadás ide</button></div>`).join('');
+ const tabs=`<div class="seg"><button type="button" data-lm="list" class="${listMode==='list'?'on':''}">Lista</button><button type="button" data-lm="log" class="${listMode==='log'?'on':''}">Napló</button></div>`;
+ $('list').innerHTML=tabs+(listMode==='log'?renderLog():Object.keys(Z).map(z=>`<h2>${Z[z]}</h2><div class="grp">${inZone(z).map(i=>{const n=left(i);return `<button class="row" data-id="${esc(i.id)}">${av(i.owner)}<span class="n">${esc(i.name)}</span><span class="d ${lvl(n)}">${n==null?'':leftTxt(n)}</span></button>`}).join('')}<button class="row addr" data-add="${z}">+ Hozzáadás ide</button></div>`).join(''));
 }
 
 /* ================= sheets ================= */
@@ -172,23 +203,45 @@ const zoneSel=cur=>`<select id="fZone">${Object.entries(Z).map(([k,v])=>`<option
 const expChips=cur=>`<div class="chips" id="fExp">${EXP.map(([l,d])=>`<button type="button" data-d="${d}" class="${d===cur?'on':''}">${l}</button>`).join('')}</div>`;
 function wireChips(box,cb){box.onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of box.children)x.classList.toggle('on',x===b);cb(b.dataset.d==='null'?null:+b.dataset.d)}}
 
+const PEN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+/* kié: a tagok, én és a Közös; aki nincs a listában (régi név), azt is megmutatjuk */
+function ownerPick(cur,id='fOwn'){
+ const names=[...new Set([me,...members.map(m=>m.name)].filter(Boolean)),'Közös'];if(cur&&!names.includes(cur))names.splice(names.length-1,0,cur);
+ return `<div class="who" id="${id}">${names.map(n=>`<button type="button" data-o="${esc(n)}" class="${n===cur?'on':''}">${av(n)}${esc(n===me?n+' (én)':n)}</button>`).join('')}</div>`}
+function wireOwner(box,cb){box.onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of box.children)x.classList.toggle('on',x===b);cb(b.dataset.o)}}
+/* 3D modell: Automatikus (név alapján) vagy kézzel választott. A lista kinyílik a lapon belül, így a beírt adatok nem vesznek el. */
+const modelField=()=>`<div class="f"><span>3D modell</span><button type="button" class="mpick" id="fModel"></button><div class="chips mgrid" id="fMGrid" hidden></div></div>`;
+function wireModel(init,getName,onPick){
+ let cur=init||null;const btn=$('fModel'),grid=$('fMGrid');
+ const paint=()=>{const auto=foodKey(getName());
+  btn.innerHTML=cur?`<span class="me">${emo(cur)}</span><span class="mt">${esc(mLabel(cur))}</span><span class="mh">kézi ▾</span>`
+   :`<span class="me">${auto?emo(auto):'✨'}</span><span class="mt">Automatikus${auto?' · '+esc(mLabel(auto)):''}</span><span class="mh">${auto?'név alapján ▾':'nincs találat ▾'}</span>`};
+ const paintGrid=()=>{grid.innerHTML=`<button type="button" data-m="" class="${cur?'':'on'}">✨ Automatikus (név alapján)</button>`+MODELS.map(([c,l])=>`<h4>${c}</h4>`+l.map(([k,n,e])=>`<button type="button" data-m="${k}" class="${k===cur?'on':''}">${e} ${n}</button>`).join('')).join('')};
+ btn.onclick=()=>{if(grid.hidden){paintGrid();grid.hidden=false}else grid.hidden=true};
+ grid.onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.m||null;onPick(cur);grid.hidden=true;paint()};
+ paint();return paint}
+const noModelMsg='A modell mentéséhez futtasd le egyszer a supabase-update-2.sql fájlt a Supabase-ben.';
+
 function addSheet(zone){
  if(!me)return whoSheet(()=>addSheet(zone));
- let exp=7,owner=me;
+ let exp=7,owner=me,model=null;
  openSheet(`<form id="fAdd"><h3>Mit raktál be?</h3>
  <label class="f"><span>Megnevezés</span><input type="text" id="fName" maxlength="40" autocomplete="off" placeholder="pl. tej, maradék lecsó"></label>
+ ${modelField()}
  <div class="f"><span>Mikor jár le?</span>${expChips(7)}</div>
- <div class="f"><span>Kié?</span><div class="chips" id="fOwn"><button type="button" data-o="${esc(me)}" class="on">Enyém</button><button type="button" data-o="Közös">Közös</button></div></div>
+ <div class="f"><span>Kié?</span>${ownerPick(owner)}</div>
  <label class="f"><span>Hova</span>${zoneSel(zone)}</label>
  <div class="acts"><button class="btn p" type="submit">Berakom</button></div></form>`);
  wireChips($('fExp'),d=>exp=d);
- $('fOwn').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('fOwn').children)x.classList.toggle('on',x===b);owner=b.dataset.o};
+ wireOwner($('fOwn'),o=>owner=o);
+ const repaint=wireModel(null,()=>$('fName').value,m=>model=m);
+ $('fName').oninput=repaint;
  setTimeout(()=>$('fName').focus(),300);
  $('fAdd').onsubmit=async e=>{e.preventDefault();const name=$('fName').value.trim();if(!name){$('fName').focus();return}
-  const data={name,zone:$('fZone').value,owner,addedBy:me,addedAt:Date.now(),exp:exp==null?null:dayStr(exp)};
+  const data={name,zone:$('fZone').value,owner,addedBy:me,addedAt:Date.now(),exp:exp==null?null:dayStr(exp),model};
   closeSheet();
-  if(db&&!foodKey(name)){db.collection('unknown').add({name,at:Date.now()}).catch(()=>{})}
-  if(db){try{await db.collection('items').add(data)}catch(err){toast('Nem sikerült menteni: '+(err&&err.message||'ismeretlen hiba'))}}
+  if(db&&!model&&!foodKey(name)){db.collection('unknown').add({name,at:Date.now()}).catch(()=>{})}
+  if(db){try{await db.collection('items').add(data);if(model&&db.state&&db.state.noModel)toast(noModelMsg)}catch(err){toast('Nem sikerült menteni: '+(err&&err.message||'ismeretlen hiba'))}}
   else{items.push({id:'l'+Date.now(),...data});changed()}
  };
 }
@@ -197,30 +250,67 @@ function zoneSheet(z){
 }
 function itemSheet(id){
  const it=items.find(i=>i.id===id);if(!it)return;
- const n=left(it);
- const by=it.owner==='Közös'?`Közös · ${esc(it.addedBy||'valaki')} rakta be`:`${esc(it.owner)} rakta be`;
- openSheet(`<h3>${esc(it.name)}</h3>
- <p class="meta">${by} · ${fmt(new Date(it.addedAt||Date.now()))}<br>${esc(Z[it.zone]||'')} · ${it.exp?`lejár: ${fmt(parseDay(it.exp))} (${leftTxt(n)})`:'nincs lejárat megadva'}</p>
+ const n=left(it),who=it.addedBy||it.owner||'valaki';
+ openSheet(`<h3 class="nmh">${esc(it.name)}<button type="button" class="pen" id="pen" aria-label="Részletes szerkesztés">${PEN}</button></h3>
+ <p class="meta">Kié: ${esc(it.owner||'senki')} · Betette: ${esc(who)}, ${fmt(new Date(it.addedAt||Date.now()))}<br>${esc(Z[it.zone]||'')} · ${it.exp?`lejár: ${fmt(parseDay(it.exp))} (${leftTxt(n)})`:'nincs lejárat megadva'}</p>
  <div class="f"><span>Lejárat módosítása (mától)</span>${expChips(-1)}</div>
  <label class="f"><span>Hol van</span>${zoneSel(it.zone)}</label>
  <div class="acts"><div class="two"><button class="btn p" id="ate">Elfogyott</button><button class="btn r" id="tossed">Kidobtuk</button></div></div>`);
  wireChips($('fExp'),d=>patch(it.id,{exp:d==null?null:dayStr(d)}));
  $('fZone').onchange=e=>patch(it.id,{zone:e.target.value});
+ $('pen').onclick=()=>editSheet(it.id);
  $('ate').onclick=()=>remove(it,'elfogyott');
  $('tossed').onclick=()=>remove(it,'kidobva');
+}
+/* részletes szerkesztés: minden adat módosítható, bárki szerkesztheti bárkiét */
+function editSheet(id){
+ const it=items.find(i=>i.id===id);if(!it)return;
+ let exp=it.exp||null,owner=it.owner||null,model=it.model||null;
+ const hit=exp==null?null:EXP.find(([,d])=>d!=null&&dayStr(d)===exp);
+ openSheet(`<form id="fEdit"><h3>Szerkesztés</h3>
+ <label class="f"><span>Megnevezés</span><input type="text" id="fName" maxlength="40" autocomplete="off" value="${esc(it.name)}"></label>
+ ${modelField()}
+ <div class="f"><span>Kié?</span>${ownerPick(owner)}</div>
+ <label class="f"><span>Hol van</span>${zoneSel(it.zone)}</label>
+ <div class="f"><span>Lejárat</span>${expChips(exp==null?null:hit?hit[1]:-1)}
+  <div class="dtrow"><input type="date" id="fDate" value="${esc(exp||'')}" aria-label="Lejárat dátuma"></div></div>
+ <div class="acts"><button class="btn p" type="submit">Mentés</button></div></form>`);
+ $('sheet').scrollTop=0;
+ wireChips($('fExp'),d=>{exp=d==null?null:dayStr(d);$('fDate').value=exp||''});
+ $('fDate').onchange=()=>{exp=$('fDate').value||null;for(const x of $('fExp').children)x.classList.remove('on')};
+ wireOwner($('fOwn'),o=>owner=o);
+ const repaint=wireModel(model,()=>$('fName').value,m=>model=m);
+ $('fName').oninput=repaint;
+ $('fEdit').onsubmit=async e=>{e.preventDefault();const name=$('fName').value.trim();if(!name){$('fName').focus();return}
+  const p={name,owner,zone:$('fZone').value,exp,model},d={};
+  for(const k in p)if((p[k]??null)!==(it[k]??null))d[k]=p[k];
+  closeSheet();
+  if(!Object.keys(d).length)return;
+  await patch(id,d);
+  if('model' in d&&db&&db.state&&db.state.noModel)toast(noModelMsg)};
 }
 async function patch(id,p){
  const it=items.find(i=>i.id===id);if(!it)return;Object.assign(it,p);changed();
  if(db){try{await db.doc('items/'+id).update(p)}catch(e){toast('Nem sikerült menteni: '+(e&&e.message||'ismeretlen hiba'))}}
 }
+/* napló: a kivett dolgok külön táblába kerülnek; a bent lévők az items-ből látszanak */
+const logAdd=async row=>{if(db){const r=await db.collection('removed_log').add(row);return r.id}const id='r'+Date.now();logRows.push({id,...row});renderChrome();return id};
+const logDel=async id=>{if(!id)return;if(db)await db.doc('removed_log/'+id).delete();else{logRows=logRows.filter(r=>r.id!==id);renderChrome()}};
 async function remove(it,why){
- closeSheet();lastDel={...it};
+ closeSheet();
+ const row={name:it.name,zone:it.zone,owner:it.owner,addedBy:it.addedBy,addedAt:it.addedAt,removedBy:me||'',removedAt:Date.now(),reason:why};
  items=items.filter(i=>i.id!==it.id);changed();
  toast(`${it.name}: ${why}`,true);
- if(db){try{await db.doc('items/'+it.id).delete()}catch(e){toast('Nem sikerült törölni: '+(e&&e.message||'ismeretlen hiba'))}}
+ // előbb a törlés, utána a napló; a napló hibája (pl. még nincs tábla) sosem akadályozza a kivételt
+ const job=(async()=>{if(db)await db.doc('items/'+it.id).delete();try{return await logAdd(row)}catch(e){return null}})();
+ lastDel={it:{...it},job};
+ job.catch(e=>toast('Nem sikerült törölni: '+(e&&e.message||'ismeretlen hiba')));
 }
-$('undo').onclick=async()=>{if(!lastDel)return;const {id,...data}=lastDel;lastDel=null;$('toast').classList.remove('on');
- if(db){try{await db.doc('items/'+id).set(data)}catch(e){toast('Nem sikerült visszaállítani')}}else{items.push({id,...data});changed()}};
+$('undo').onclick=async()=>{const d=lastDel;if(!d)return;lastDel=null;$('toast').classList.remove('on');
+ let lid=null;try{lid=await d.job}catch(e){}
+ const {id,...data}=d.it;
+ try{if(db){await db.doc('items/'+id).set(data)}else{items.push({id,...data});changed()}
+  await logDel(lid)}catch(e){toast('Nem sikerült visszaállítani')}};
 function toast(msg,undo){$('tMsg').textContent=msg;$('undo').hidden=!undo;const t=$('toast');t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),5000)}
 function whoSheet(after){
  openSheet(`<form id="fWho"><h3>Ki vagy?</h3><p class="meta">Ezzel a névvel jelenik meg, amit beraksz. Ezen a telefonon megjegyzi.</p>
@@ -235,6 +325,7 @@ function whoSheet(after){
  $('fWho').onsubmit=e=>{e.preventDefault();pick($('wName').value)};
 }
 document.addEventListener('click',e=>{
+ const lm=e.target.closest('[data-lm]');if(lm){listMode=lm.dataset.lm;renderList();$('list').scrollTop=0;return}
  const a=e.target.closest('[data-add]');if(a)return addSheet(a.dataset.add);
  const g=e.target.closest('[data-go]');if(g)return setView(g.dataset.go);
  const mo=e.target.closest('[data-more]');if(mo)return zoneSheet(mo.dataset.more);
@@ -269,6 +360,19 @@ const FOODS=[
  [/maradék|maradek|kaja|ebéd|ebed|vacsora|rizs|tészta|teszta|lecsó|lecso|rakott|krumpli|köret|kuszkusz|bolognai/,'leftover']
 ];
 const foodKey=name=>{const n=String(name).toLowerCase();for(const [re,k] of FOODS)if(re.test(n))return k;return null};
+/* a kézi választó listája: [kulcs, magyar név, emoji]; a kulcsoknak egyezniük kell a 3D modellek (B) kulcsaival */
+const MODELS=[
+ ['Tejtermék, tojás',[['milk','Tej','🥛'],['cream','Tejszín','🥛'],['sour','Tejföl','🥣'],['yog','Joghurt','🍦'],['pudding','Puding','🍮'],['rudi','Túró Rudi','🍫'],['kefir','Kefir','🥛'],['butter','Vaj','🧈'],['marg','Margarin, krémsajt','🧈'],['turo','Túró','🧀'],['cheese','Sajt','🧀'],['slices','Szeletelt sajt','🧀'],['mozz','Mozzarella','⚪'],['eggs','Tojás','🥚']]],
+ ['Hús, hal',[['salami','Szalámi','🥓'],['sausage','Kolbász','🌭'],['wiener','Virsli','🌭'],['bacon','Bacon, szalonna','🥓'],['ham','Sonka, felvágott','🍖'],['meat','Hús','🥩'],['chicken','Csirke','🍗'],['fish','Hal','🐟']]],
+ ['Italok',[['water','Víz','💧'],['soda','Üdítő','🥤'],['juice','Gyümölcslé','🧃'],['cocoa','Kakaó','🍫'],['plantmilk','Növényi tej','🌱'],['beer','Sör (üveg)','🍺'],['beercan','Sör (doboz)','🍺'],['energy','Energiaital','⚡'],['wine','Bor','🍷']]],
+ ['Szószok, kenhető',[['ketchup','Ketchup','🍅'],['mayo','Majonéz','🥫'],['mustard','Mustár','🟡'],['sauce','Szósz','🥫'],['pickles','Savanyúság','🥒'],['jam','Lekvár','🍓'],['honey','Méz','🍯'],['spread','Csokikrém','🍫'],['oil','Olaj','🫒']]],
+ ['Zöldség, gyümölcs',[['tomato','Paradicsom','🍅'],['pepper','Paprika','🫑'],['cucumber','Uborka','🥒'],['carrot','Répa','🥕'],['onion','Hagyma','🧅'],['lemon','Citrom','🍋'],['apple','Alma','🍎'],['orange','Narancs','🍊'],['grapes','Szőlő, bogyós','🍇'],['lettuce','Saláta','🥬'],['broccoli','Brokkoli','🥦'],['avocado','Avokádó','🥑']]],
+ ['Étel, sütemény',[['soup','Leves, főzelék','🍲'],['leftover','Maradék','🍱'],['pizza','Pizza','🍕'],['cake','Sütemény','🍰'],['bread','Kenyér','🍞']]]];
+const MODEL_MAP={};for(const [,l] of MODELS)for(const [k,n,e] of l)MODEL_MAP[k]={n,e};
+const mLabel=k=>MODEL_MAP[k]?MODEL_MAP[k].n:k,emo=k=>MODEL_MAP[k]?MODEL_MAP[k].e:'❓';
+const FALLBACK=['milk','sauce','leftover','butter'];
+/* melyik modell jelenik meg: kézi választás, különben a név alapján, különben egy stabil általános */
+const keyOf=(name,model)=>(model&&MODEL_MAP[model])?model:(foodKey(name)||FALLBACK[[...String(name)].reduce((a,c)=>a+c.charCodeAt(0),0)%4]);
 /* ================= 3D ================= */
 let S=null; // scene api
 function changed(){renderChrome();S&&S.sync()}
@@ -540,8 +644,8 @@ function initScene(){
   avocado:(g,o)=>ball(g,o,{color:0x2f3d1a,r:.03,n:2,spread:.065,flat:1.2,shine:.2})
  };
  function makeItem(it){
-  const g=new T.Group(),oc=new T.Color(colorOf(it.owner)),key=foodKey(it.name);
-  const [w,h]=(B[key]||B[['milk','sauce','leftover','butter'][[...it.name].reduce((a,c)=>a+c.charCodeAt(0),0)%4]])(g,oc);
+  const g=new T.Group(),oc=new T.Color(colorOf(it.owner));
+  const [w,h]=(B[keyOf(it.name,it.model)]||B.leftover)(g,oc);
   g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.userData.id=it.id;m.renderOrder=1}});
   g.userData.h=h;g.userData.w=w;
   return g}
@@ -704,6 +808,10 @@ function showBanner(t){$('banner').textContent=t;$('banner').hidden=false}
  try{db=await window.hutoDB}catch(e){db=null}
  if(!db){clearTimeout(timer);loaded=true;showBanner('Nincs beállítva a közös tárolás, ezért amit beírsz, csak ezen a képernyőn marad meg.');changed();return}
  db.collection('members').onSnapshot(s=>{members=s.docs.map(d=>d.data()).filter(Boolean);changed()},()=>{});
+ let pruned=false;
+ db.collection('removed_log').onSnapshot(s=>{logErr=false;logRows=s.docs.map(d=>({id:d.id,...d.data()}));
+  if(!pruned){pruned=true;db.collection('removed_log').prune(Date.now()-LOG_DAYS*864e5).catch(()=>{})}
+  renderChrome()},()=>{logErr=true;renderChrome()});
  db.collection('items').onSnapshot(s=>{clearTimeout(timer);loaded=true;$('banner').hidden=true;items=s.docs.map(d=>({id:d.id,...d.data()}));changed();if(!me&&view!=='closed'&&!sheetOpen())whoSheet()},
   err=>{clearTimeout(timer);loaded=true;showBanner(err&&err.code==='permission_denied'?'Nincs jogod szerkeszteni ezt a hűtőt. Kérd meg, aki megosztotta, hogy adjon hozzáférést.':'A közös hűtő most nem töltődik be: '+(err&&err.message||''));changed()});
 })();
