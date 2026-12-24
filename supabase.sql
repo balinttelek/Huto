@@ -57,3 +57,7 @@ do $$ begin
   alter publication supabase_realtime add table public.removed_log;
 exception when duplicate_object then null; end $$;
 notify pgrst, 'reload schema';
+
+-- Választható szín a 3D modelleknél (meglévő adatbázisnál a supabase-update-3.sql kell)
+alter table public.items add column if not exists color text;
+notify pgrst, 'reload schema';

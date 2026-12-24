@@ -103,6 +103,14 @@ input[type=date]{appearance:auto;-webkit-appearance:auto;display:block}
 .row .n .sb{display:block;font-size:12px;line-height:1.35;color:var(--sub);white-space:normal;overflow-wrap:anywhere}
 .row.plain{cursor:default}.row.empty{color:var(--sub);font-size:14px}
 .note{margin:10px 4px 0;font-size:13px;color:var(--sub)}
+.sw{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:3px}
+.sw .s{width:36px;height:36px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);position:relative;display:grid;place-items:center;font-size:20px;line-height:1;color:var(--sub)}
+.sw .s.on,.sw .auto.on{outline:3px solid var(--blue);outline-offset:2px}
+.sw .auto{display:flex;align-items:center;gap:6px;background:var(--fill);border-radius:999px;padding:0 14px 0 6px;min-height:36px;font-size:14px;font-weight:600}
+.sw .auto i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.sw .auto i.none{background:conic-gradient(#d42a1e,#f2d21a,#3fae5a,#2b6cd6,#7a3fa0,#d42a1e)}
+.sw .cust{background:var(--fill);overflow:hidden}
+.sw .cust input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 76px);transform:translate(-50%,calc(100% + 140px));opacity:0;pointer-events:none;z-index:30;background:rgba(30,30,32,.92);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:14px;font-size:15px;transition:transform .3s,opacity .3s;max-width:calc(100% - 32px)}
 .toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
 .toast button{color:#64d2ff;font-weight:600;min-height:36px;padding:0 6px}
@@ -134,8 +142,8 @@ input[type=date]{appearance:auto;-webkit-appearance:auto;display:block}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
-<script src="config.js?v=11"></script>
-<script src="store.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="store.js?v=12"></script>
 <script>
 {
 /* ================= data & helpers ================= */
@@ -221,27 +229,43 @@ function wireModel(init,getName,onPick){
  grid.onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.m||null;onPick(cur);grid.hidden=true;paint()};
  paint();return paint}
 const noModelMsg='A modell mentéséhez futtasd le egyszer a supabase-update-2.sql fájlt a Supabase-ben.';
+const noColorMsg='A szín mentéséhez futtasd le egyszer a supabase-update-3.sql fájlt a Supabase-ben.';
+/* szín: csak a színezhető modelleknél látszik; Auto = névből, vagy a modell alap színe */
+const colorField=()=>`<div class="f" id="fColBox" hidden><span>Szín</span><div class="sw" id="fCol"></div></div>`;
+function wireColor(init,getName,getModel,onPick){
+ let cur=init||null;const box=$('fColBox'),sw=$('fCol');
+ const paint=()=>{box.hidden=!COLORABLE.has(keyOf(getName(),getModel()));if(box.hidden)return;
+  const auto=autoColor(getName()),pal=cur&&PALETTE.some(q=>q[1]===cur);
+  sw.innerHTML=`<button type="button" data-c="" class="auto${cur?'':' on'}" aria-label="Automatikus szín">${auto?`<i style="background:${auto}"></i>`:'<i class="none"></i>'}Auto</button>`
+   +PALETTE.map(([n,h])=>`<button type="button" data-c="${h}" class="s${cur===h?' on':''}" style="background:${h}" aria-label="${n}" title="${n}"></button>`).join('')
+   +`<label class="s cust${cur&&!pal?' on':''}"${cur&&!pal?` style="background:${cur}"`:''} aria-label="Egyéni szín" title="Egyéni szín">${cur&&!pal?'':'+'}<input type="color" id="fColCustom" value="${cur||auto||'#888888'}"></label>`};
+ sw.onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.c||null;onPick(cur);paint()};
+ sw.onchange=e=>{if(e.target.id==='fColCustom'){cur=e.target.value;onPick(cur);paint()}};
+ paint();return paint}
 
 function addSheet(zone){
  if(!me)return whoSheet(()=>addSheet(zone));
- let exp=7,owner=me,model=null;
+ let exp=7,owner=me,model=null,color=null;
  openSheet(`<form id="fAdd"><h3>Mit raktál be?</h3>
  <label class="f"><span>Megnevezés</span><input type="text" id="fName" maxlength="40" autocomplete="off" placeholder="pl. tej, maradék lecsó"></label>
  ${modelField()}
+ ${colorField()}
  <div class="f"><span>Mikor jár le?</span>${expChips(7)}</div>
  <div class="f"><span>Kié?</span>${ownerPick(owner)}</div>
  <label class="f"><span>Hova</span>${zoneSel(zone)}</label>
  <div class="acts"><button class="btn p" type="submit">Berakom</button></div></form>`);
  wireChips($('fExp'),d=>exp=d);
  wireOwner($('fOwn'),o=>owner=o);
- const repaint=wireModel(null,()=>$('fName').value,m=>model=m);
- $('fName').oninput=repaint;
+ let repCol=()=>{};
+ const repM=wireModel(null,()=>$('fName').value,m=>{model=m;repCol()});
+ repCol=wireColor(null,()=>$('fName').value,()=>model,c=>color=c);
+ $('fName').oninput=()=>{repM();repCol()};
  setTimeout(()=>$('fName').focus(),300);
  $('fAdd').onsubmit=async e=>{e.preventDefault();const name=$('fName').value.trim();if(!name){$('fName').focus();return}
-  const data={name,zone:$('fZone').value,owner,addedBy:me,addedAt:Date.now(),exp:exp==null?null:dayStr(exp),model};
+  const data={name,zone:$('fZone').value,owner,addedBy:me,addedAt:Date.now(),exp:exp==null?null:dayStr(exp),model,color:COLORABLE.has(keyOf(name,model))?color:null};
   closeSheet();
   if(db&&!model&&!foodKey(name)){db.collection('unknown').add({name,at:Date.now()}).catch(()=>{})}
-  if(db){try{await db.collection('items').add(data);if(model&&db.state&&db.state.noModel)toast(noModelMsg)}catch(err){toast('Nem sikerült menteni: '+(err&&err.message||'ismeretlen hiba'))}}
+  if(db){try{await db.collection('items').add(data);if(model&&db.state&&db.state.noModel)toast(noModelMsg);else if(data.color&&db.state&&db.state.noColor)toast(noColorMsg)}catch(err){toast('Nem sikerült menteni: '+(err&&err.message||'ismeretlen hiba'))}}
   else{items.push({id:'l'+Date.now(),...data});changed()}
  };
 }
@@ -265,11 +289,12 @@ function itemSheet(id){
 /* részletes szerkesztés: minden adat módosítható, bárki szerkesztheti bárkiét */
 function editSheet(id){
  const it=items.find(i=>i.id===id);if(!it)return;
- let exp=it.exp||null,owner=it.owner||null,model=it.model||null;
+ let exp=it.exp||null,owner=it.owner||null,model=it.model||null,color=it.color||null;
  const hit=exp==null?null:EXP.find(([,d])=>d!=null&&dayStr(d)===exp);
  openSheet(`<form id="fEdit"><h3>Szerkesztés</h3>
  <label class="f"><span>Megnevezés</span><input type="text" id="fName" maxlength="40" autocomplete="off" value="${esc(it.name)}"></label>
  ${modelField()}
+ ${colorField()}
  <div class="f"><span>Kié?</span>${ownerPick(owner)}</div>
  <label class="f"><span>Hol van</span>${zoneSel(it.zone)}</label>
  <div class="f"><span>Lejárat</span>${expChips(exp==null?null:hit?hit[1]:-1)}
@@ -279,15 +304,17 @@ function editSheet(id){
  wireChips($('fExp'),d=>{exp=d==null?null:dayStr(d);$('fDate').value=exp||''});
  $('fDate').onchange=()=>{exp=$('fDate').value||null;for(const x of $('fExp').children)x.classList.remove('on')};
  wireOwner($('fOwn'),o=>owner=o);
- const repaint=wireModel(model,()=>$('fName').value,m=>model=m);
- $('fName').oninput=repaint;
+ let repCol=()=>{};
+ const repM=wireModel(model,()=>$('fName').value,m=>{model=m;repCol()});
+ repCol=wireColor(color,()=>$('fName').value,()=>model,c=>color=c);
+ $('fName').oninput=()=>{repM();repCol()};
  $('fEdit').onsubmit=async e=>{e.preventDefault();const name=$('fName').value.trim();if(!name){$('fName').focus();return}
-  const p={name,owner,zone:$('fZone').value,exp,model},d={};
+  const p={name,owner,zone:$('fZone').value,exp,model,color:COLORABLE.has(keyOf(name,model))?color:null},d={};
   for(const k in p)if((p[k]??null)!==(it[k]??null))d[k]=p[k];
   closeSheet();
   if(!Object.keys(d).length)return;
   await patch(id,d);
-  if('model' in d&&db&&db.state&&db.state.noModel)toast(noModelMsg)};
+  if('model' in d&&db&&db.state&&db.state.noModel)toast(noModelMsg);else if('color' in d&&db&&db.state&&db.state.noColor)toast(noColorMsg)};
 }
 async function patch(id,p){
  const it=items.find(i=>i.id===id);if(!it)return;Object.assign(it,p);changed();
@@ -371,6 +398,16 @@ const MODELS=[
 const MODEL_MAP={};for(const [,l] of MODELS)for(const [k,n,e] of l)MODEL_MAP[k]={n,e};
 const mLabel=k=>MODEL_MAP[k]?MODEL_MAP[k].n:k,emo=k=>MODEL_MAP[k]?MODEL_MAP[k].e:'❓';
 const FALLBACK=['milk','sauce','leftover','butter'];
+/* szín: ezeknél a modelleknél választható (üvegek, dobozok, tubusok, befőttek, tejes dobozok, poharak) */
+const COLORABLE=new Set(['soda','water','kefir','beer','wine','oil','beercan','energy','ketchup','mayo','mustard','pickles','jam','honey','sauce','spread','milk','cocoa','juice','plantmilk','cream','yog','sour','pudding']);
+const PALETTE=[['Fekete','#1d1512'],['Barna','#6b3a1f'],['Piros','#d42a1e'],['Narancs','#f08a12'],['Sárga','#f2d21a'],['Világoszöld','#a6d05a'],['Zöld','#2f9e4f'],['Világoskék','#4aa3df'],['Kék','#2b6cd6'],['Lila','#7a3fa0'],['Rózsaszín','#e8508a'],['Fehér','#f4f1e8']];
+/* automatikus szín a névből (csak ahol egyértelmű); ha nincs találat, a modell alap színe marad */
+const AUTO_COLORS=[[/kóla|cola|pepsi/,'#1d1512'],[/sprite|7 ?up|seven ?up|lime|lipton.*zöld/,'#2f9e4f'],[/fanta|mirinda|narancs/,'#f08a12'],[/jeges tea|ice ?tea|(^|\s)tea(\s|$)/,'#c9801f'],
+ [/citrom/,'#f2d21a'],[/eper/,'#d83a5a'],[/málna|malna/,'#c2185b'],[/meggy/,'#8e1a2a'],[/áfonya|afonya|szilva/,'#5b3a8c'],[/barack|mangó|mango/,'#f2a03a'],[/ananász|ananasz/,'#f2d21a'],
+ [/alma/,'#8cc63e'],[/kiwi|körte|korte/,'#a6d05a'],[/csoki|kakaó|kakao/,'#6b3a1f'],[/vanília|vanilia/,'#f0e2b0']];
+const autoColor=name=>{const n=String(name||'').toLowerCase();for(const [re,c] of AUTO_COLORS)if(re.test(n))return c;return null};
+/* melyik szín jelenik meg a 3D modellen: kézi, különben a névből, különben null (a modell alap színe) */
+const colorFor=(name,model,color)=>COLORABLE.has(keyOf(name,model))?(color||autoColor(name)||null):null;
 /* melyik modell jelenik meg: kézi választás, különben a név alapján, különben egy stabil általános */
 const keyOf=(name,model)=>(model&&MODEL_MAP[model])?model:(foodKey(name)||FALLBACK[[...String(name)].reduce((a,c)=>a+c.charCodeAt(0),0)%4]);
 /* ================= 3D ================= */
@@ -605,11 +642,13 @@ function initScene(){
  const ball=(g,oc,{color,r,n,spread,flat=1,stem,shine=.7,tag=true})=>{for(let i=0;i<n;i++){const x=(i-(n-1)/2)*spread,z=(i%2)*r*.6;add(g,Sp(r),mk('bl'+color,color,{roughness:.35,clearcoat:shine}),x,r*flat,z,{s:[1,flat,1]});
    if(stem)add(g,Cy(.002,.003,.012,6),mk('st'+stem,stem,{roughness:.8}),x,r*flat*2+.004,z)}
   if(tag)add(g,Bx(.028,.01,.004),paper(oc),0,r*flat*2+.012,0);return [n*spread+r*1.2,r*flat*2+.016]};
- /* the food library: name pattern -> model */
+ const lum=c=>{const k=new T.Color(c);return .299*k.r+.587*k.g+.114*k.b};
+ const dk=(c,f=.7)=>new T.Color(c).multiplyScalar(f).getHex();
+ /* the food library: name pattern -> model. A harmadik paraméter (c) a választott szín, vagy null = alap szín */
  const B={
-  milk:(g,o)=>carton(g,o,{band:0x2b6cd6}),cocoa:(g,o)=>carton(g,o,{body:0x8a4b2a,band:0xf2e3c8}),juice:(g,o)=>carton(g,o,{body:0xff9f1c,band:0x3aa845}),
-  plantmilk:(g,o)=>carton(g,o,{body:0xe8dcc0,band:0x8bb04a}),cream:(g,o)=>carton(g,o,{h:.09,w:.055,band:0x6fa8dc}),
-  sour:(g,o)=>cup(g,o,{r:.045,h:.07,band:0x2a8fd0}),yog:(g,o)=>cup(g,o,{band:0xe8508a}),pudding:(g,o)=>cup(g,o,{body:0x6b3a1f,r:.03,h:.05,band:0xf2c14e}),
+  milk:(g,o,c)=>carton(g,o,{band:c??0x2b6cd6}),cocoa:(g,o,c)=>carton(g,o,{body:c??0x8a4b2a,band:0xf2e3c8}),juice:(g,o,c)=>carton(g,o,{body:c??0xff9f1c,band:c!=null?dk(c):0x3aa845}),
+  plantmilk:(g,o,c)=>carton(g,o,{body:0xe8dcc0,band:c??0x8bb04a}),cream:(g,o,c)=>carton(g,o,{h:.09,w:.055,band:c??0x6fa8dc}),
+  sour:(g,o,c)=>cup(g,o,{r:.045,h:.07,band:c??0x2a8fd0}),yog:(g,o,c)=>cup(g,o,{band:c??0xe8508a}),pudding:(g,o,c)=>cup(g,o,{body:0x6b3a1f,r:.03,h:.05,band:c??0xf2c14e}),
   rudi:(g,o)=>{add(g,Bx(.03,.022,.1),paper(0xd8202a),0,.011);for(let i=0;i<4;i++)add(g,Sp(.005,8,6),paper(0xffffff),.016,.011,(i-1.5)*.022);return [.04,.024]},
   butter:(g,o)=>block(g,o,{color:0xe6c35c,w:.1,h:.035,d:.055}),marg:(g,o)=>tub(g,o,{w:.11,d:.08,h:.045,clear:false}),
   turo:(g,o)=>block(g,o,{color:0xf4f1e8,w:.11,h:.04,d:.07,wrap:false}),mozz:(g,o)=>{add(g,Sp(.035),P(0xffffff,{transparent:true,opacity:.5,roughness:.1}),0,.033,0,{s:[1,.9,1]});add(g,Sp(.028),mk('mz',0xfbf8ef,{roughness:.4}),0,.03);return [.08,.065]},
@@ -622,13 +661,13 @@ function initScene(){
   wiener:(g,o)=>{add(g,Bx(.15,.03,.08),P(0xffffff,{transparent:true,opacity:.3,roughness:.1}),0,.015);for(let i=0;i<5;i++)add(g,Ca(.009,.11),mk('vi',0xe58a6a,{roughness:.4,clearcoat:.6}),0,.011,(i-2)*.016,{r:[0,0,Math.PI/2]});add(g,Bx(.03,.004,.02),paper(o),.05,.031,0);return [.16,.034]},
   bacon:(g,o)=>tray(g,o,{stripes:true}),ham:(g,o)=>tray(g,o,{meat:0xf0a5a0,w:.14,d:.1}),meat:(g,o)=>tray(g,o,{meat:0xd9726a,n:2}),chicken:(g,o)=>tray(g,o,{meat:0xf2c6b0,n:2}),
   fish:(g,o)=>{add(g,Sp(.03),mk('fi',0xb8c4cc,{metalness:.6,roughness:.25}),0,.022,0,{s:[2.3,.7,.8]});add(g,Cy(.0001,.025,.035,4),mk('fi',0xb8c4cc,{metalness:.6,roughness:.25}),-.08,.022,0,{r:[0,0,Math.PI/2],s:[1,1,.25]});add(g,Bx(.02,.004,.012),paper(o),0,.045,0);return [.2,.046]},
-  ketchup:(g,o)=>squeeze(g,o,{color:0xc81d1d}),mayo:(g,o)=>squeeze(g,o,{color:0xf4ecd0,cap:0x2a5bb5}),mustard:(g,o)=>tube(g,o,{color:0xf0c419}),
-  pickles:(g,o)=>jar(g,o,{fill:0xc9d48a,bits:0x4f6b23,r:.045,h:.13,lid:0x3f7a2a}),jam:(g,o)=>jar(g,o,{fill:0x8e1a2a,check:true,h:.09}),honey:(g,o)=>jar(g,o,{fill:0xe0a21a,h:.085,lid:0xf0c040}),
-  sauce:(g,o)=>jar(g,o,{fill:0xb3361f,r:.033,h:.08}),spread:(g,o)=>jar(g,o,{fill:0x5a3018,r:.04,h:.09,lid:0xffffff}),
-  beer:(g,o)=>bottle(g,o,{p:'beer',glass:0x6b3a12,op:.85,label:0xf3e2b0,labelY:.05,labelH:.04}),beercan:(g,o)=>can(g,o,{color:0xd9a520,stripe:0x1f3d7a}),
-  wine:(g,o)=>bottle(g,o,{p:'wine',glass:0x2f4f2a,op:.85,label:0xf2ede0}),soda:(g,o)=>bottle(g,o,{p:'pet',glass:0xdde7e2,op:.35,liquid:0x2a120a,label:0xd71920,labelY:.09,labelH:.04}),
-  water:(g,o)=>bottle(g,o,{p:'pet',glass:0xcfe6f5,op:.3,liquid:0xe6f4fb,label:0x2f7fd0,labelY:.09,labelH:.035}),kefir:(g,o)=>bottle(g,o,{p:'small',glass:0xffffff,op:.95,label:0x4aa3df,labelY:.05}),
-  oil:(g,o)=>bottle(g,o,{p:'oil',glass:0xf0d34a,op:.6,liquid:0xe9b81a,label:0x2a6a2a,labelY:.07}),energy:(g,o)=>can(g,o,{color:0x151515,slim:true,stripe:0x6ad13b}),
+  ketchup:(g,o,c)=>squeeze(g,o,{color:c??0xc81d1d}),mayo:(g,o,c)=>squeeze(g,o,{color:c??0xf4ecd0,cap:0x2a5bb5}),mustard:(g,o,c)=>tube(g,o,{color:c??0xf0c419}),
+  pickles:(g,o,c)=>jar(g,o,{fill:c??0xc9d48a,bits:0x4f6b23,r:.045,h:.13,lid:0x3f7a2a}),jam:(g,o,c)=>jar(g,o,{fill:c??0x8e1a2a,check:true,h:.09}),honey:(g,o,c)=>jar(g,o,{fill:c??0xe0a21a,h:.085,lid:0xf0c040}),
+  sauce:(g,o,c)=>jar(g,o,{fill:c??0xb3361f,r:.033,h:.08}),spread:(g,o,c)=>jar(g,o,{fill:c??0x5a3018,r:.04,h:.09,lid:0xffffff}),
+  beer:(g,o,c)=>bottle(g,o,{p:'beer',glass:c??0x6b3a12,op:.85,label:0xf3e2b0,labelY:.05,labelH:.04}),beercan:(g,o,c)=>can(g,o,{color:c??0xd9a520,stripe:0x1f3d7a}),
+  wine:(g,o,c)=>bottle(g,o,{p:'wine',glass:c??0x2f4f2a,op:.85,label:0xf2ede0}),soda:(g,o,c)=>bottle(g,o,{p:'pet',glass:0xdde7e2,op:.35,liquid:c??0x2a120a,label:(c==null||lum(c)<.12)?0xd71920:c,labelY:.09,labelH:.04}),
+  water:(g,o,c)=>bottle(g,o,{p:'pet',glass:0xcfe6f5,op:.3,liquid:0xe6f4fb,label:c??0x2f7fd0,labelY:.09,labelH:.035}),kefir:(g,o,c)=>bottle(g,o,{p:'small',glass:0xffffff,op:.95,label:c??0x4aa3df,labelY:.05}),
+  oil:(g,o,c)=>bottle(g,o,{p:'oil',glass:c??0xf0d34a,op:.6,liquid:c??0xe9b81a,label:0x2a6a2a,labelY:.07}),energy:(g,o,c)=>can(g,o,{color:c??0x151515,slim:true,stripe:0x6ad13b}),
   pizza:(g,o)=>{add(g,Bx(.2,.03,.2),paper(0xc9a16b),0,.015);add(g,Sp(.03,16,8),mk('pz',0xc8302a,{roughness:.7}),0,.031,0,{s:[1.6,.08,1.6]});add(g,Bx(.03,.004,.02),paper(o),.07,.031,.07);return [.21,.035]},
   soup:(g,o)=>{add(g,Cy(.07,.066,.08,32),metal(0xc8ccd0),0,.04);add(g,Cy(.072,.072,.006,32),metal(0xb8bcc0),0,.083);add(g,Sp(.01,10,8),mk('kn',0x222222,{roughness:.5}),0,.092);
    for(const s of [-1,1])add(g,Bx(.03,.01,.016),mk('kn',0x222222,{roughness:.5}),s*.085,.07,0);add(g,Bx(.03,.004,.02),paper(o),0,.088,.04);return [.2,.1]},
@@ -648,7 +687,7 @@ function initScene(){
  };
  function makeItem(it){
   const g=new T.Group(),oc=new T.Color(colorOf(it.owner));
-  const [w,h]=(B[keyOf(it.name,it.model)]||B.leftover)(g,oc);
+  const key=keyOf(it.name,it.model),[w,h]=(B[key]||B.leftover)(g,oc,colorFor(it.name,it.model,it.color));
   g.traverse(m=>{if(m.isMesh){m.castShadow=false;m.userData.id=it.id;m.renderOrder=1}});
   g.userData.h=h;g.userData.w=w;
   return g}
